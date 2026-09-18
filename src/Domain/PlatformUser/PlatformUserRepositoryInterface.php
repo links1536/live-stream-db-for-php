@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\PlatformUser;
+
+use App\Domain\Platform\PlatformId;
+
+interface PlatformUserRepositoryInterface
+{
+	public function find(
+		PlatformId $platformId,
+		string $platformUserId,
+	): ?PlatformUser;
+
+	/**
+	 * @return PlatformUser[]
+	 */
+	public function findAllByTalentId(int $talentId): array;
+
+	/**
+	 * @return PlatformUser[]
+	 */
+	public function findAll(): array;
+
+	public function save(PlatformUser $user): void;
+
+	public function delete(PlatformUser $user): void;
+}
