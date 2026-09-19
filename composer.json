@@ -4,7 +4,8 @@
 	"require": {
 		"php": "^8.3",
 		"ext-pdo": "*",
-		"ext-pdo_mysql": "*"
+		"ext-pdo_mysql": "*",
+		"php-di/php-di": "^7.1"
 	},
 	"autoload": {
 		"psr-4": {
