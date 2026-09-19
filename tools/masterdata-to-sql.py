@@ -66,10 +66,11 @@ def sql_value(
 	return sql_quote(value)
 
 
-def create_insert(
+def create_upsert(
 	table: str,
 	columns: list[str],
 	rows: list[list[str | int | None]],
+	update_columns: list[str],
 ) -> str:
 	if not rows:
 		return ""
@@ -89,11 +90,19 @@ def create_insert(
 		for row in rows
 	)
 
+	update_sql = ",\n".join(
+		f"\t`{column}` = new.`{column}`"
+		for column in update_columns
+	)
+
 	return (
 		f"INSERT INTO `{table}` (\n"
 		f"\t{column_sql}\n"
 		f") VALUES\n"
-		f"{values_sql};"
+		f"{values_sql}\n"
+		f"AS new\n"
+		f"ON DUPLICATE KEY UPDATE\n"
+		f"{update_sql};"
 	)
 
 
@@ -513,7 +522,7 @@ def create_sql(
 	sections = [
 		"SET NAMES utf8mb4;",
 		"START TRANSACTION;",
-		create_insert(
+		create_upsert(
 			"agencies",
 			[
 				"id",
@@ -521,8 +530,12 @@ def create_sql(
 				"short_name",
 			],
 			agency_rows,
+			[
+				"name",
+				"short_name",
+			],
 		),
-		create_insert(
+		create_upsert(
 			"talents",
 			[
 				"id",
@@ -530,16 +543,23 @@ def create_sql(
 				"color_code",
 			],
 			talent_rows,
+			[
+				"name",
+				"color_code",
+			],
 		),
-		create_insert(
+		create_upsert(
 			"agency_talents",
 			[
 				"agency_id",
 				"talent_id",
 			],
 			agency_talent_rows,
+			[
+				"agency_id",
+			],
 		),
-		create_insert(
+		create_upsert(
 			"talent_platform_display_ids",
 			[
 				"talent_id",
@@ -548,6 +568,10 @@ def create_sql(
 				"display_id",
 			],
 			platform_display_id_rows,
+			[
+				"platform_id",
+				"display_id",
+			],
 		),
 		"COMMIT;",
 	]
