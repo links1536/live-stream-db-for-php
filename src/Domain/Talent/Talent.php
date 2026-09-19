@@ -9,7 +9,7 @@ final class Talent
 	public function __construct(
 		private string $id,
 		private string $name,
-		private string $colorCode,
+		private ?string $colorCode,
 	) {
 	}
 
@@ -23,7 +23,7 @@ final class Talent
 		return $this->name;
 	}
 
-	public function getColorCode(): string
+	public function getColorCode(): ?string
 	{
 		return $this->colorCode;
 	}
