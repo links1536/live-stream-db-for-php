@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+use function DI\autowire;
+use function DI\factory;
+
+use App\Http\Router;
+use Psr\Container\ContainerInterface;
+use App\Infrastructure\Database\Connection;
+
+//==========================================
+// DI用のリポジトリインポート
+
+return [
+
+	//==========================================
+	// DBへのコネクションを作成するためのファクトリー
+
+	Connection::class => factory(
+		static function (): Connection {
+			$getEnv = static function (string $name): string {
+				$value = getenv($name);
+
+				if ($value === false || $value === '') {
+					throw new \RuntimeException(
+						"Environment variable is not set: {$name}",
+					);
+				}
+
+				return $value;
+			};
+
+			return new Connection(
+				dsn: sprintf(
+					'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+					$getEnv('DB_HOST'),
+					$getEnv('DB_PORT'),
+					$getEnv('DB_NAME'),
+				),
+				username: $getEnv('DB_USER'),
+				password: $getEnv('DB_PASSWORD'),
+			);
+		},
+	),
+
+	//==========================================
+	// リポジトリをDIするためのバインド処理
+
+
+	//==========================================
+	// Routerを作成するためのファクトリー
+
+	Router::class => factory(
+		static function (ContainerInterface $container): Router {
+			$router = new Router(
+				$container,
+			);
+
+			$routes = require __DIR__ . '/routes/routes.php';
+
+			foreach ($routes as $route) {
+				$router->add(
+					method: $route['method'],
+					path: $route['path'],
+					handler: $route['handler'],
+				);
+			}
+
+			return $router;
+		},
+	),
+];
