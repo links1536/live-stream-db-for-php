@@ -11,7 +11,7 @@ final class PlatformUser
 	public function __construct(
 		private PlatformId $platformId,
 		private string $platformUserId,
-		private int $talentId,
+		private string $talentId,
 		private string $displayId,
 		private string $name,
 		private string $iconUrl,
@@ -28,7 +28,7 @@ final class PlatformUser
 		return $this->platformUserId;
 	}
 
-	public function getTalentId(): int
+	public function getTalentId(): string
 	{
 		return $this->talentId;
 	}

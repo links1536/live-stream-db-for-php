@@ -7,12 +7,12 @@ namespace App\Domain\Agency;
 final class Agency
 {
 	public function __construct(
-		private int $id,
+		private string $id,
 		private string $name,
 	) {
 	}
 
-	public function getId(): int
+	public function getId(): string
 	{
 		return $this->id;
 	}

@@ -9,14 +9,14 @@ use App\Domain\Platform\PlatformId;
 final class TalentPlatformDisplayId
 {
 	public function __construct(
-		private int $talentId,
+		private string $talentId,
 		private int $serial,
 		private PlatformId $platformId,
 		private string $displayId,
 	) {
 	}
 
-	public function getTalentId(): int
+	public function getTalentId(): string
 	{
 		return $this->talentId;
 	}

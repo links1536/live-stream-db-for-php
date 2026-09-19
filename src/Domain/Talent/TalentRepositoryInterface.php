@@ -6,17 +6,17 @@ namespace App\Domain\Talent;
 
 interface TalentRepositoryInterface
 {
-	public function find(int $id): ?Talent;
+	public function find(string $id): ?Talent;
 
 	/**
 	 * @return Talent[]
 	 */
-	public function findAllByAgencyId(int $agencyId): array;
+	public function findAllByAgencyId(string $agencyId): array;
 
 	/**
 	 * @return TalentPlatformDisplayId[]
 	 */
-	public function findAllPlatformDisplayIdsByTalentId(int $talentId): array;
+	public function findAllPlatformDisplayIdsByTalentId(string $talentId): array;
 
 	/**
 	 * @return Talent[]

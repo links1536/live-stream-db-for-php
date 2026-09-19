@@ -16,7 +16,7 @@ interface PlatformUserRepositoryInterface
 	/**
 	 * @return PlatformUser[]
 	 */
-	public function findAllByTalentId(int $talentId): array;
+	public function findAllByTalentId(string $talentId): array;
 
 	/**
 	 * @return PlatformUser[]

@@ -1,5 +1,8 @@
 CREATE TABLE talent_platform_display_ids (
-	talent_id INT UNSIGNED NOT NULL,
+	talent_id VARCHAR(255)
+		CHARACTER SET utf8mb4
+		COLLATE utf8mb4_bin
+		NOT NULL,
 	serial INT UNSIGNED NOT NULL,
 	platform_id INT UNSIGNED NOT NULL,
 	display_id VARCHAR(255)

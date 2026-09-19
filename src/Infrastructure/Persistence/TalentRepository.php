@@ -17,7 +17,7 @@ final class TalentRepository implements TalentRepositoryInterface
 	{
 	}
 
-	public function find(int $id): ?Talent
+	public function find(string $id): ?Talent
 	{
 		$pdo = $this->connection->getConnection();
 
@@ -43,7 +43,7 @@ final class TalentRepository implements TalentRepositoryInterface
 	/**
 	 * @return Talent[]
 	 */
-	public function findAllByAgencyId(int $agencyId): array
+	public function findAllByAgencyId(string $agencyId): array
 	{
 		$pdo = $this->connection->getConnection();
 
@@ -75,7 +75,7 @@ final class TalentRepository implements TalentRepositoryInterface
 	/**
 	 * @return TalentPlatformDisplayId[]
 	 */
-	public function findAllPlatformDisplayIdsByTalentId(int $talentId): array
+	public function findAllPlatformDisplayIdsByTalentId(string $talentId): array
 	{
 		$pdo = $this->connection->getConnection();
 
@@ -124,7 +124,7 @@ final class TalentRepository implements TalentRepositoryInterface
 
 	/**
 	 * @param array{
-	 *     id: int,
+	 *     id: string,
 	 *     name: string,
 	 *     colorCode: string
 	 * } $row
@@ -132,7 +132,7 @@ final class TalentRepository implements TalentRepositoryInterface
 	private function mapToEntity(array $row): Talent
 	{
 		return new Talent(
-			id: (int) $row['id'],
+			id: (string) $row['id'],
 			name: $row['name'],
 			colorCode: $row['color_code'],
 		);
@@ -140,7 +140,7 @@ final class TalentRepository implements TalentRepositoryInterface
 
 	/**
 	 * @param array{
-	 *     talent_id: int,
+	 *     talent_id: string,
 	 *     serial: string,
 	 *     platform_id: string,
 	 *     display_id: string
@@ -149,7 +149,7 @@ final class TalentRepository implements TalentRepositoryInterface
 	private function mapToTalentPlatformDisplayId(array $row): TalentPlatformDisplayId
 	{
 		return new TalentPlatformDisplayId(
-			talentId: (int)$row['talent_id'],
+			talentId: (string)$row['talent_id'],
 			serial: (int)$row['serial'],
 			platformId: PlatformId::from((int)$row['platform_id']),
 			displayId: $row['display_id'],

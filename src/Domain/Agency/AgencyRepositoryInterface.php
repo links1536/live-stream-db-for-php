@@ -6,7 +6,7 @@ namespace App\Domain\Agency;
 
 interface AgencyRepositoryInterface
 {
-	public function find(int $id): ?Agency;
+	public function find(string $id): ?Agency;
 
 	/**
 	 * @return Agency[]

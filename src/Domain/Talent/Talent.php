@@ -7,13 +7,13 @@ namespace App\Domain\Talent;
 final class Talent
 {
 	public function __construct(
-		private int $id,
+		private string $id,
 		private string $name,
 		private string $colorCode,
 	) {
 	}
 
-	public function getId(): int
+	public function getId(): string
 	{
 		return $this->id;
 	}

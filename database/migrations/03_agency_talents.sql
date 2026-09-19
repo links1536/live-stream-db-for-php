@@ -1,6 +1,12 @@
 CREATE TABLE agency_talents (
-	agency_id INT UNSIGNED NOT NULL,
-	talent_id INT UNSIGNED NOT NULL,
+	agency_id VARCHAR(255)
+		CHARACTER SET utf8mb4
+		COLLATE utf8mb4_bin
+		NOT NULL,
+	talent_id VARCHAR(255)
+		CHARACTER SET utf8mb4
+		COLLATE utf8mb4_bin
+		NOT NULL,
 
 	PRIMARY KEY (agency_id, talent_id),
 	INDEX idx_agency_talents_talent_id (talent_id),

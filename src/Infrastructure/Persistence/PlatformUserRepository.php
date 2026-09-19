@@ -51,7 +51,7 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
 	/**
 	 * @return PlatformUser[]
 	 */
-	public function findAllByTalentId(int $talentId): array
+	public function findAllByTalentId(string $talentId): array
 	{
 		$pdo = $this->connection->getConnection();
 		$stmt = $pdo->prepare(
@@ -166,7 +166,7 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
 	 * @param array{
 	 *     platform_id : int | string,
 	 *     platform_user_id : string,
-	 *     talent_id : int,
+	 *     talent_id : string,
 	 *     display_id : string,
 	 *     name : string,
 	 *     icon_url : string,
@@ -177,7 +177,7 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
 		return new PlatformUser(
 			platformId: PlatformId::from((int)$row['platform_id']),
 			platformUserId: (string)$row['platform_user_id'],
-			talentId: (int)$row['talent_id'],
+			talentId: (string)$row['talent_id'],
 			displayId: (string)$row['display_id'],
 			name: (string)$row['name'],
 			iconUrl: (string)$row['icon_url'],

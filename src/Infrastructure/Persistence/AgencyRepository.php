@@ -15,7 +15,7 @@ final class AgencyRepository implements AgencyRepositoryInterface
 	{
 	}
 
-	public function find(int $id): ?Agency
+	public function find(string $id): ?Agency
 	{
 		$pdo = $this->connection->getConnection();
 
@@ -64,14 +64,14 @@ final class AgencyRepository implements AgencyRepositoryInterface
 
 	/**
 	 * @param array{
-	 *     id: int | string,
+	 *     id: string,
 	 *     name: string,
 	 * } $row
 	 */
 	private function mapToEntity(array $row): Agency
 	{
 		return new Agency(
-			id: (int)$row['id'],
+			id: (string)$row['id'],
 			name: (string)$row['name'],
 		);
 	}
