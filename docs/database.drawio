@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="XBkX-5IvpDcoMxX4HnLh" name="ページ1">
-        <mxGraphModel dx="1539" dy="778" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+        <mxGraphModel dx="1382" dy="915" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -485,16 +485,16 @@
                 <mxCell id="265" value="platform_id&lt;br&gt;&amp;nbsp;+&lt;br&gt;display_id" style="text;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=default;fillColor=default;rounded=1;shadow=1;glass=0;fontSize=9;spacing=0;html=1;" parent="1" vertex="1">
                     <mxGeometry x="270" y="200" width="60" height="40" as="geometry"/>
                 </mxCell>
-                <mxCell id="268" style="edgeStyle=orthogonalEdgeStyle;html=1;startArrow=ERone;startFill=0;endArrow=ERzeroToMany;endFill=0;" edge="1" parent="1" source="20" target="88">
+                <mxCell id="266" value="platform_id&lt;br&gt;&amp;nbsp;+&lt;br&gt;platform_user_id" style="text;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=default;fillColor=default;rounded=1;shadow=1;glass=0;fontSize=9;spacing=0;html=1;" parent="1" vertex="1">
+                    <mxGeometry y="530" width="90" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="268" style="edgeStyle=orthogonalEdgeStyle;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;" edge="1" parent="1" source="20" target="88">
                     <mxGeometry relative="1" as="geometry">
                         <Array as="points">
                             <mxPoint x="60" y="295"/>
                             <mxPoint x="60" y="545"/>
                         </Array>
                     </mxGeometry>
-                </mxCell>
-                <mxCell id="266" value="platform_id&lt;br&gt;&amp;nbsp;+&lt;br&gt;platform_user_id" style="text;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=default;fillColor=default;rounded=1;shadow=1;glass=0;fontSize=9;spacing=0;html=1;" parent="1" vertex="1">
-                    <mxGeometry y="450" width="90" height="40" as="geometry"/>
                 </mxCell>
             </root>
         </mxGraphModel>
