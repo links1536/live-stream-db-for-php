@@ -11,5 +11,16 @@ interface AgencyRepositoryInterface
 	/**
 	 * @return Agency[]
 	 */
+	public function findAllByTalentId(string $talentId): array;
+
+	/**
+	 * @param string[]
+	 * @return array<string, string[]>
+	 */
+	public function findIdsByTalentIds(array $talentIds): array;
+
+	/**
+	 * @return Agency[]
+	 */
 	public function findAll(): array;
 }

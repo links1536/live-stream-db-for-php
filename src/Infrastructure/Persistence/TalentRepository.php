@@ -104,6 +104,47 @@ final class TalentRepository implements TalentRepositoryInterface
 	}
 
 	/**
+	 * @param string[]
+	 * @return array<string, TalentPlatformDisplayId[]>
+	 */
+	public function findAllPlatformDisplayIdsByTalentIds(array $talentIds): array
+	{
+		$placeholders = substr(str_repeat(',?', count($talentIds)), 1);
+
+		$pdo = $this->connection->getConnection();
+
+		// タレント情報に紐付くプラットフォームごとの表示ID
+		$stmt = $pdo->prepare(
+			sprintf(
+				'SELECT
+					talent_id,
+					serial,
+					platform_id,
+					display_id
+				FROM talent_platform_display_ids
+				WHERE talent_id IN(%s)',
+				$placeholders
+			)
+		);
+
+		// 実際の値をバインドして実行
+		$stmt->execute($talentIds);
+
+		// 結果を取得
+		$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+		// タレントIDで引けるようにする
+		$result = [];
+		foreach ($rows as $row) {
+			$talentId = (string)$row['talent_id'];
+			$displayIds = $this->mapToTalentPlatformDisplayId($row);
+
+			$result[$talentId][] = $displayIds;
+		}
+		return $result;
+	}
+
+	/**
 	 * @return Talent[]
 	 */
 	public function findAll(): array

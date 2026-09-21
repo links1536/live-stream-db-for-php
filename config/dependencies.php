@@ -12,6 +12,12 @@ use App\Infrastructure\Database\Connection;
 //==========================================
 // DI用のリポジトリインポート
 
+use App\Domain\Talent\TalentRepositoryInterface;
+use App\Infrastructure\Persistence\TalentRepository;
+
+use App\Domain\Agency\AgencyRepositoryInterface;
+use App\Infrastructure\Persistence\AgencyRepository;
+
 return [
 
 	//==========================================
@@ -47,6 +53,13 @@ return [
 	//==========================================
 	// リポジトリをDIするためのバインド処理
 
+	TalentRepositoryInterface::class => autowire(
+		TalentRepository::class,
+	),
+
+	AgencyRepositoryInterface::class => autowire(
+		AgencyRepository::class,
+	),
 
 	//==========================================
 	// Routerを作成するためのファクトリー
