@@ -21,6 +21,11 @@ interface PlatformUserRepositoryInterface
 	/**
 	 * @return PlatformUser[]
 	 */
+	public function findAllByPlatformId(PlatformId $platformId): array;
+
+	/**
+	 * @return PlatformUser[]
+	 */
 	public function findAll(): array;
 
 	public function save(PlatformUser $user): void;

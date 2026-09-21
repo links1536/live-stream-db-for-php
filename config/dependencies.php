@@ -10,6 +10,11 @@ use Psr\Container\ContainerInterface;
 use App\Infrastructure\Database\Connection;
 
 //==========================================
+// DI用のAPIクライアントインポート
+
+use App\Infrastructure\Platform\YouTube\YouTubeDataApiClient;
+
+//==========================================
 // DI用のリポジトリインポート
 
 use App\Domain\Talent\TalentRepositoryInterface;
@@ -17,6 +22,12 @@ use App\Infrastructure\Persistence\TalentRepository;
 
 use App\Domain\Agency\AgencyRepositoryInterface;
 use App\Infrastructure\Persistence\AgencyRepository;
+
+use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
+use App\Infrastructure\Persistence\PlatformUserRepository;
+
+use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
+use App\Infrastructure\Persistence\PlatformVideoRepository;
 
 return [
 
@@ -51,6 +62,21 @@ return [
 	),
 
 	//==========================================
+	// APIクライアントをDIするためのバインド処理
+
+	YouTubeDataApiClient::class => factory(
+		static function (): YouTubeDataApiClient {
+			$apiKey = getenv('YOUTUBE_DATA_API_KEY');
+
+			if ($apiKey === false || $apiKey === '') {
+				throw new \RuntimeException('Environment variable is not set: YOUTUBE_DATA_API_KEY');
+			}
+
+			return new YouTubeDataApiClient(apiKey: $apiKey);
+		},
+	),
+
+	//==========================================
 	// リポジトリをDIするためのバインド処理
 
 	TalentRepositoryInterface::class => autowire(
@@ -59,6 +85,14 @@ return [
 
 	AgencyRepositoryInterface::class => autowire(
 		AgencyRepository::class,
+	),
+
+	PlatformUserRepositoryInterface::class => autowire(
+		PlatformUserRepository::class,
+	),
+
+	PlatformVideoRepositoryInterface::class => autowire(
+		PlatformVideoRepository::class,
 	),
 
 	//==========================================

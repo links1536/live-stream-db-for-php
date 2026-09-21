@@ -145,6 +145,40 @@ final class TalentRepository implements TalentRepositoryInterface
 	}
 
 	/**
+	 * @param PlatformId
+	 * @return TalentPlatformDisplayId[]
+	 */
+	public function findAllPlatformDisplayIdsByPlatformId(PlatformId $platformId): array
+	{
+		$pdo = $this->connection->getConnection();
+
+		// プラットフォームごとの表示ID
+		$stmt = $pdo->prepare(
+			'SELECT
+				talent_id,
+				serial,
+				platform_id,
+				display_id
+			FROM talent_platform_display_ids
+			WHERE platform_id = :platform_id',
+		);
+
+		// 実際の値をバインドして実行
+		$stmt->execute([
+			'platform_id' => $platformId->value,
+		]);
+
+
+		// 結果を取得
+		$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+		return array_map(
+			fn (array $row): TalentPlatformDisplayId => $this->mapToTalentPlatformDisplayId($row),
+			$rows,
+		);
+	}
+
+	/**
 	 * @return Talent[]
 	 */
 	public function findAll(): array

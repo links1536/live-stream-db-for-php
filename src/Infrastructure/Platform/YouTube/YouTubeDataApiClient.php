@@ -1,0 +1,254 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Platform\YouTube;
+
+use JsonException;
+use RuntimeException;
+
+final class YouTubeDataApiClient
+{
+	private const string BASE_URL = 'https://www.googleapis.com/youtube/v3';
+
+	private const int MAX_IDS_PER_REQUEST = 50;
+
+	public function __construct(
+		private string $apiKey,
+	) {
+	}
+
+	public function findChannelByHandle(string $handle): ?YouTubeChannel
+	{
+		$response = $this->get(
+			'/channels',
+			[
+				'part' => 'snippet',
+				'forHandle' => $handle,
+				'maxResults' => 1,
+			],
+		);
+
+		$items = $this->getItems($response);
+
+		if ($items === []) {
+			return null;
+		}
+
+		return $this->mapToChannel(
+			$items[0],
+		);
+	}
+
+	/**
+	 * @param string[] $channelIds
+	 * @return array<string, YouTubeChannel>
+	 */
+	public function findChannelsByIds(array $channelIds): array
+	{
+		if ($channelIds === []) {
+			return [];
+		}
+
+		if (count($channelIds) > self::MAX_IDS_PER_REQUEST) {
+			throw new RuntimeException(
+				sprintf(
+					'YouTube Data APIへの1リクエストで指定できるチャンネルIDは%d件までです',
+					self::MAX_IDS_PER_REQUEST,
+				),
+			);
+		}
+
+		$response = $this->get(
+			'/channels',
+			[
+				'part' => 'snippet',
+				'id' => implode(',', $channelIds),
+				'maxResults' => count($channelIds),
+			],
+		);
+
+		$items = $this->getItems($response);
+
+		$channels = [];
+
+		foreach ($items as $item) {
+			$channel = $this->mapToChannel($item);
+
+			$channels[$channel->getId()] = $channel;
+		}
+
+		return $channels;
+	}
+
+	/**
+	 * @param array<string, string | int> $parameters
+	 * @return array<string, mixed>
+	 */
+	private function get(
+		string $path,
+		array $parameters,
+	): array {
+		$parameters['key'] = $this->apiKey;
+
+		$url = self::BASE_URL . $path . '?' . http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
+
+		$curl = curl_init($url);
+
+		if ($curl === false) {
+			throw new RuntimeException('cURLの初期化に失敗しました');
+		}
+
+		curl_setopt_array(
+			$curl,
+			[
+				CURLOPT_RETURNTRANSFER => true,
+				CURLOPT_CONNECTTIMEOUT => 10,
+				CURLOPT_TIMEOUT => 30,
+				CURLOPT_HTTPHEADER => [
+					'Accept: application/json',
+				],
+			],
+		);
+
+		$responseBody = curl_exec($curl);
+
+		if ($responseBody === false) {
+			$errorMessage = curl_error($curl);
+
+			curl_close($curl);
+
+			throw new RuntimeException(
+				sprintf(
+					'YouTube Data APIへのリクエストに失敗しました: %s',
+					$errorMessage,
+				),
+			);
+		}
+
+		$statusCode = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+
+		curl_close($curl);
+
+		try {
+			$response = json_decode($responseBody, true, flags: JSON_THROW_ON_ERROR);
+		} catch (JsonException $e) {
+			throw new RuntimeException('YouTube Data APIのレスポンスをJSONとして解析できませんでした', previous: $e);
+		}
+
+		if (!is_array($response)) {
+			throw new RuntimeException('YouTube Data APIから不正なレスポンスが返されました');
+		}
+
+		if ($statusCode < 200 || $statusCode >= 300) {
+			$errorMessage = $response['error']['message'] ?? null;
+
+			if (!is_string($errorMessage)) {
+				$errorMessage = 'Unknown error';
+			}
+
+			throw new RuntimeException(
+				sprintf(
+					'YouTube Data APIからエラーが返されました HTTP %d: %s',
+					$statusCode,
+					$errorMessage,
+				),
+			);
+		}
+
+		return $response;
+	}
+
+	/**
+	 * @param array<string, mixed> $response
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function getItems(array $response): array
+	{
+		$items = $response['items'] ?? null;
+
+		if (!is_array($items)) {
+			throw new RuntimeException(
+				'YouTube Data APIのレスポンスにitemsが存在しません',
+			);
+		}
+
+		$result = [];
+
+		foreach ($items as $item) {
+			if (!is_array($item)) {
+				throw new RuntimeException(
+					'YouTube Data APIのitemsに不正なデータが含まれています',
+				);
+			}
+
+			$result[] = $item;
+		}
+
+		return $result;
+	}
+
+	/**
+	 * @param array<string, mixed> $item
+	 */
+	private function mapToChannel(array $item): YouTubeChannel
+	{
+		$id = $item['id'] ?? null;
+		$snippet = $item['snippet'] ?? null;
+
+		if (!is_string($id)
+		 || !is_array($snippet)
+		) {
+			throw new RuntimeException(
+				'YouTubeチャンネル情報が不正です',
+			);
+		}
+
+		$name = $snippet['title'] ?? null;
+		$handle = $snippet['customUrl'] ?? null;
+		$thumbnails = $snippet['thumbnails'] ?? null;
+
+		if (!is_string($name)
+		 || !is_array($thumbnails)
+		) {
+			throw new RuntimeException(
+				'YouTubeチャンネルのsnippetが不正です',
+			);
+		}
+
+		$iconUrl = $this->getThumbnailUrl(
+			$thumbnails,
+		);
+
+		return new YouTubeChannel(
+			id: $id,
+			handle: $handle,
+			name: $name,
+			iconUrl: $iconUrl,
+		);
+	}
+
+	/**
+	 * @param array<string, mixed> $thumbnails
+	 */
+	private function getThumbnailUrl(array $thumbnails): string
+	{
+		foreach (['maxres', 'high', 'medium', 'default'] as $size) {
+			$thumbnail = $thumbnails[$size] ?? null;
+
+			if (!is_array($thumbnail)) {
+				continue;
+			}
+
+			$url = $thumbnail['url'] ?? null;
+
+			if (is_string($url) && $url !== '') {
+				return $url;
+			}
+		}
+
+		throw new RuntimeException(
+			'YouTubeチャンネルのアイコンURLが存在しません',
+		);
+	}
+}

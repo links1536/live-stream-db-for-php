@@ -82,6 +82,37 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
 	/**
 	 * @return PlatformUser[]
 	 */
+	public function findAllByPlatformId(PlatformId $platformId): array
+	{
+		$pdo = $this->connection->getConnection();
+		$stmt = $pdo->prepare(
+			'SELECT
+				platform_id,
+				platform_user_id,
+				talent_id,
+				display_id,
+				name,
+				icon_url
+			FROM platform_users
+			WHERE platform_id = :platform_id'
+		);
+
+		// 値をバインド
+		$stmt->execute([
+			'platform_id' => $platformId->value,
+		]);
+
+		// 結果を取得
+		$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+		return array_map(
+			fn (array $row): PlatformUser => $this->mapToEntity($row),
+			$rows,
+		);
+	}
+
+	/**
+	 * @return PlatformUser[]
+	 */
 	public function findAll(): array
 	{
 		$pdo = $this->connection->getConnection();
