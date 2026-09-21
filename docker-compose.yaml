@@ -22,6 +22,7 @@ services:
       DB_NAME: ${MYSQL_DATABASE}
       DB_USER: ${MYSQL_USER}
       DB_PASSWORD: ${MYSQL_PASSWORD}
+      YOUTUBE_DATA_API_KEY: ${YOUTUBE_DATA_API_KEY}
     depends_on:
       mysql:
         condition: service_healthy
