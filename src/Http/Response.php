@@ -41,6 +41,24 @@ final class Response
 		);
 	}
 
+	/**
+	 * @param array<string, string> $headers
+	 */
+	public static function text(
+		string $body,
+		int $statusCode = 200,
+		array $headers = [],
+	): self {
+		return new self(
+			statusCode: $statusCode,
+			body: $body,
+			headers: [
+				'Content-Type' => 'text/plain; charset=utf-8',
+				...$headers,
+			],
+		);
+	}
+
 	public function send(): void
 	{
 		http_response_code($this->statusCode);
