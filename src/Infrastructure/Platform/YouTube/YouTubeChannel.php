@@ -8,7 +8,7 @@ final class YouTubeChannel
 {
 	public function __construct(
 		private string $id,
-		private string $handle,
+		private ?string $handle,
 		private string $name,
 		private string $iconUrl,
 	) {
@@ -19,7 +19,7 @@ final class YouTubeChannel
 		return $this->id;
 	}
 
-	public function getName(): string
+	public function getName(): ?string
 	{
 		return $this->name;
 	}
