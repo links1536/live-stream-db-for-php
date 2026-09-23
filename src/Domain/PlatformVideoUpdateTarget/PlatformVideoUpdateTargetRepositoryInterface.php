@@ -29,8 +29,9 @@ interface PlatformVideoUpdateTargetRepositoryInterface
 	public function delete(PlatformVideoUpdateTarget $video): void;
 	
 	/**
-	 * @param PlatformVideoUpdateTarget[] $videos
+	 * @param PlatformId $platformId
+	 * @param string[] $videoIds
 	 */
-	public function deleteAll(array $videos): void;
+	public function deleteAllByPlatformIdAndVideoIds(PlatformId $platformId, array $videoIds): void;
 
 }

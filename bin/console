@@ -4,6 +4,7 @@
 declare(strict_types=1);
 
 use App\Console\Command\UpdateYouTubePlatformUsersCommand;
+use App\Console\Command\UpdateYouTubePlatformVideosCommand;
 use App\Console\Command\UpdateYouTubeWebhookSubscriptionCommand;
 
 use Psr\Container\ContainerInterface;
@@ -18,6 +19,13 @@ switch ($commandName) {
 	case 'youtube:platform-users:update':
 		$command = $container->get(
 			UpdateYouTubePlatformUsersCommand::class,
+		);
+
+		exit($command->execute());
+
+	case 'youtube:platform-videos:update':
+		$command = $container->get(
+			UpdateYouTubePlatformVideosCommand::class,
 		);
 
 		exit($command->execute());

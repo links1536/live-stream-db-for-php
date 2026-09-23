@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Platform\YouTube;
 
+use App\Infrastructure\Database\DatabaseDateTime;
+use DateTimeImmutable;
 use JsonException;
 use RuntimeException;
 
@@ -79,6 +81,47 @@ final class YouTubeDataApiClient
 		}
 
 		return $channels;
+	}
+
+	/**
+	 * @param string[] $videoIds
+	 * @return array<string, YouTubeVideo>
+	 */
+	public function findVideosByIds(array $videoIds): array
+	{
+		if ($videoIds === []) {
+			return [];
+		}
+
+		if (count($videoIds) > self::MAX_IDS_PER_REQUEST) {
+			throw new RuntimeException(
+				sprintf(
+					'YouTube Data APIへの1リクエストで指定できる動画IDは%d件までです',
+					self::MAX_IDS_PER_REQUEST,
+				),
+			);
+		}
+
+		$response = $this->get(
+			'/videos',
+			[
+				'part' => 'snippet,status,liveStreamingDetails',
+				'id' => implode(',', $videoIds),
+				'maxResults' => count($videoIds),
+			],
+		);
+
+		$items = $this->getItems($response);
+
+		$videos = [];
+
+		foreach ($items as $item) {
+			$video =  $this->mapToVideo($item);
+
+			$videos[$video->getId()] = $video;
+		}
+
+		return $videos;
 	}
 
 	/**
@@ -229,11 +272,48 @@ final class YouTubeDataApiClient
 	}
 
 	/**
+	 * @param array<string, mixed> $item
+	 */
+	private function mapToVideo(array $item): YouTubeVideo
+	{
+		$id = $item['id'] ?? null;
+		$snippet = $item['snippet'] ?? null;
+		$status = $item['status'] ?? null;
+
+		$channelId = $snippet['channelId'] ?? null;
+		$title = $snippet['title'] ?? null;
+		$thumbnails = $snippet['thumbnails'] ?? null;
+		$privacyStatus = $status['privacyStatus'] ?? null;
+		$publishedAt = $snippet['publishedAt'] ?? null;
+
+		$thumbnailUrl = $this->getThumbnailUrl(
+			$thumbnails,
+		);
+
+		$liveStreamingDetails =  $item['liveStreamingDetails'] ?? [];
+		$scheduledStartAt = $liveStreamingDetails["scheduledStartTime"] ?? null;
+		$actualStartAt = $liveStreamingDetails["actualStartTime"] ?? null;
+		$actualEndAt = $liveStreamingDetails["actualEndTime"] ?? null;
+
+		return new YouTubeVideo(
+			id: $id,
+			channelId: $channelId,
+			title: $title,
+			thumbnailUrl: $thumbnailUrl,
+			privacyStatus: $privacyStatus,
+			publishedAt: DatabaseDateTime::parseNullable($publishedAt),
+			scheduledStartAt: DatabaseDateTime::parseNullable($scheduledStartAt),
+			actualStartAt: DatabaseDateTime::parseNullable($actualStartAt),
+			actualEndAt: DatabaseDateTime::parseNullable($actualEndAt),
+		);
+	}
+
+	/**
 	 * @param array<string, mixed> $thumbnails
 	 */
 	private function getThumbnailUrl(array $thumbnails): string
 	{
-		foreach (['maxres', 'high', 'medium', 'default'] as $size) {
+		foreach (['maxresdefault', 'high', 'medium', 'default'] as $size) {
 			$thumbnail = $thumbnails[$size] ?? null;
 
 			if (!is_array($thumbnail)) {

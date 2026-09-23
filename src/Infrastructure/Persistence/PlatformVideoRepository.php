@@ -57,6 +57,32 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
 	}
 
 	/**
+	 * @return string[]
+	 */
+	public function findIdsByPlatformId(PlatformId $platformId): array
+	{
+		$pdo = $this->connection->getConnection();
+		$stmt = $pdo->prepare(
+			'SELECT 
+				video_id
+			FROM platform_videos
+			WHERE platform_id = :platform_id'
+		);
+
+		// 値をバインド
+		$stmt->execute([
+			'platform_id' => $platformId->value,
+		]);
+
+		// 結果を取得
+		$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+		return array_map(
+			fn (array $row): string => (string)$row["video_id"],
+			$rows,
+		);
+	}
+
+	/**
 	 * @return PlatformVideo[]
 	 */
 	public function findAllByPlatformUserId(
@@ -187,6 +213,72 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
 			'actual_start_at' => DatabaseDateTime::formatNullable($video->getActualStartAt()),
 			'actual_end_at' => DatabaseDateTime::formatNullable($video->getActualEndAt()),
 		]);
+	}
+
+	/**
+	 * @param PlatformVideo[]
+	 */
+	public function saveAll(array $videos): void
+	{
+		if ($videos === []) {
+			return;
+		}
+
+		$pdo = $this->connection->getConnection();
+
+		// (?, ?, ?...) を繰り返す形でつくる
+		$placeholders = implode(', ', array_fill(0, count($videos), '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'));
+
+		// INSERT INTO は新規追加
+		// ON DUPLICATE KEY は主キーの競合
+		// 主キー競合時は UPDATE に切り替える
+		$stmt = $pdo->prepare(
+			sprintf(
+				'INSERT INTO platform_videos (
+					platform_id,
+					video_id,
+					platform_user_id,
+					title,
+					thumbnail_url,
+					status,
+					privacy_status,
+					published_at,
+					scheduled_start_at,
+					actual_start_at,
+					actual_end_at
+				)
+				VALUES %s AS new
+				ON DUPLICATE KEY UPDATE
+					platform_user_id = new.platform_user_id,
+					title = new.title,
+					thumbnail_url = new.thumbnail_url,
+					status = new.status,
+					privacy_status = new.privacy_status,
+					published_at = new.published_at,
+					scheduled_start_at = new.scheduled_start_at,
+					actual_start_at = new.actual_start_at,
+					actual_end_at = new.actual_end_at',
+				$placeholders
+			)
+		);
+
+		$params = [];
+		foreach ($videos as $video) {
+			$params[] = $video->getPlatformId()->value;
+			$params[] = $video->getVideoId();
+			$params[] = $video->getPlatformUserId();
+			$params[] = $video->getTitle();
+			$params[] = $video->getThumbnailUrl();
+			$params[] = $video->getStatus()->value;
+			$params[] = $video->getPrivacyStatus()->value;
+			$params[] = DatabaseDateTime::formatNullable($video->getPublishedAt());
+			$params[] = DatabaseDateTime::formatNullable($video->getScheduledStartAt());
+			$params[] = DatabaseDateTime::formatNullable($video->getActualStartAt());
+			$params[] = DatabaseDateTime::formatNullable($video->getActualEndAt());
+		}
+
+		// 実際の値をバインドして実行
+		$stmt->execute($params);
 	}
 
 	public function delete(PlatformVideo $video): void

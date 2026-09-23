@@ -14,6 +14,11 @@ interface PlatformVideoRepositoryInterface
 	): ?PlatformVideo;
 
 	/**
+	 * @return string[]
+	 */
+	public function findIdsByPlatformId(PlatformId $platformId): array;
+
+	/**
 	 * @return PlatformVideo[]
 	 */
 	public function findAllByPlatformUserId(
@@ -27,6 +32,11 @@ interface PlatformVideoRepositoryInterface
 	public function findAll(): array;
 
 	public function save(PlatformVideo $video): void;
+
+	/**
+	 * @param PlatformVideo[]
+	 */
+	public function saveAll(array $videos): void;
 
 	public function delete(PlatformVideo $video): void;
 }

@@ -193,6 +193,38 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
 	}
 
 	/**
+	 * @param PlatformId $platformId
+	 * @param string[] $videoIds
+	 */
+	public function deleteAllByPlatformIdAndVideoIds(PlatformId $platformId, array $videoIds): void
+	{
+		if ($videoIds === []) {
+			return;
+		}
+		
+		$pdo = $this->connection->getConnection();
+
+		$placeholders = substr(str_repeat(',?', count($videoIds)), 1);
+		$stmt = $pdo->prepare(
+			sprintf(
+				'DELETE FROM platform_video_update_targets
+				WHERE platform_id = ?
+					AND video_id IN (%s)',
+				$placeholders
+			)
+		);
+
+		$params = [];
+		$params[] =  $platformId->value;
+		foreach ($videoIds as $videoId) {
+			$params[] =  $videoId;
+		}
+
+		// 実際の値をバインドして実行
+		$stmt->execute($params);
+	}
+
+	/**
 	 * @param array{
 	 *     platform_id : string,
 	 *     video_id : string,
