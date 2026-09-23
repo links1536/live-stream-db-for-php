@@ -109,6 +109,10 @@ final class TalentRepository implements TalentRepositoryInterface
 	 */
 	public function findAllPlatformDisplayIdsByTalentIds(array $talentIds): array
 	{
+		if ($talentIds === []) {
+			return [];
+		}
+
 		$placeholders = substr(str_repeat(',?', count($talentIds)), 1);
 
 		$pdo = $this->connection->getConnection();

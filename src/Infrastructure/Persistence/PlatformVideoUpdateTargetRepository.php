@@ -110,6 +110,10 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
 	 */
 	public function saveAll(array $videos): void
 	{
+		if ($videos === []) {
+			return;
+		}
+
 		$pdo = $this->connection->getConnection();
 
 		// カラムを3件ずつ登録するので、 (?, ?, ?) を繰り返す形でつくる
@@ -161,6 +165,10 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
 	 */
 	public function deleteAll(array $videos): void
 	{
+		if ($videos === []) {
+			return;
+		}
+
 		$pdo = $this->connection->getConnection();
 
 		// カラムを2件ずつ扱うので、 (?, ?) を繰り返す形でつくる

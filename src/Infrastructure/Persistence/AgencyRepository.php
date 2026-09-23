@@ -87,6 +87,10 @@ final class AgencyRepository implements AgencyRepositoryInterface
 	 */
 	public function findIdsByTalentIds(array $talentIds): array
 	{
+		if ($talentIds === []) {
+			return [];
+		}
+
 		/*
 			// JSのこれ
 			const placeholders = ids.map(() => "?").join(",");
