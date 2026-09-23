@@ -9,6 +9,7 @@ use App\Domain\PlatformVideo\PlatformVideo;
 use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
 use App\Domain\PlatformVideo\PrivacyStatus;
 use App\Infrastructure\Database\Connection;
+use App\Infrastructure\Database\DatabaseDateTime;
 use DateTimeImmutable;
 use PDO;
 
@@ -174,10 +175,10 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
 			'title' => $video->getTitle(),
 			'thumbnail_url' => $video->getThumbnailUrl(),
 			'privacy_status' => $video->getPrivacyStatus()->value,
-			'published_at' => $this->formatDateTime($video->getPublishedAt()),
-			'scheduled_start_at' => $this->formatDateTime($video->getScheduledStartAt()),
-			'actual_start_at' => $this->formatDateTime($video->getActualStartAt()),
-			'actual_end_at' => $this->formatDateTime($video->getActualEndAt()),
+			'published_at' => DatabaseDateTime::formatNullable($video->getPublishedAt()),
+			'scheduled_start_at' => DatabaseDateTime::formatNullable($video->getScheduledStartAt()),
+			'actual_start_at' => DatabaseDateTime::formatNullable($video->getActualStartAt()),
+			'actual_end_at' => DatabaseDateTime::formatNullable($video->getActualEndAt()),
 		]);
 	}
 
@@ -223,22 +224,10 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
 			thumbnailUrl: (string)$row['thumbnail_url'],
 
 			privacyStatus: PrivacyStatus::from((int)$row['privacy_status']),
-			publishedAt: $this->mapDateTime($row['published_at']),
-			scheduledStartAt: $this->mapDateTime($row['scheduled_start_at']),
-			actualStartAt: $this->mapDateTime($row['actual_start_at']),
-			actualEndAt: $this->mapDateTime($row['actual_end_at']),
+			publishedAt: DatabaseDateTime::parseNullable($row['published_at']),
+			scheduledStartAt: DatabaseDateTime::parseNullable($row['scheduled_start_at']),
+			actualStartAt: DatabaseDateTime::parseNullable($row['actual_start_at']),
+			actualEndAt: DatabaseDateTime::parseNullable($row['actual_end_at']),
 		);
-	}
-
-	private function mapDateTime(?string $value): ?DateTimeImmutable
-	{
-		return $value === null
-			? null
-			: new DateTimeImmutable($value);
-	}
-
-	private function formatDateTime(?DateTimeImmutable $value): ?string
-	{
-		return $value?->format('Y-m-d H:i:s');
 	}
 }
