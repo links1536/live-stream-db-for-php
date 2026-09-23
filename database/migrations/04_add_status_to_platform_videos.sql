@@ -1,0 +1,3 @@
+ALTER TABLE platform_videos
+	ADD COLUMN status TINYINT UNSIGNED NOT NULL DEFAULT 0
+	AFTER privacy_status;

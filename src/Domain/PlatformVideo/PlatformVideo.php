@@ -16,6 +16,7 @@ final class PlatformVideo
 		private string $platformUserId,
 		private string $title,
 		private string $thumbnailUrl,
+		private PlatformVideoStatus $status,
 		private PrivacyStatus $privacyStatus,
 		private ?DateTimeImmutable $publishedAt,
 		private ?DateTimeImmutable $scheduledStartAt,
@@ -47,6 +48,11 @@ final class PlatformVideo
 	public function getThumbnailUrl(): string
 	{
 		return $this->thumbnailUrl;
+	}
+
+	public function getStatus(): PlatformVideoStatus
+	{
+		return $this->status;
 	}
 
 	public function getPrivacyStatus(): PrivacyStatus
