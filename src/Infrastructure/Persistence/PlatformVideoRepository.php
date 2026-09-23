@@ -6,6 +6,7 @@ namespace App\Infrastructure\Persistence;
 
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformVideo\PlatformVideo;
+use App\Domain\PlatformVideo\PlatformVideoStatus;
 use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
 use App\Domain\PlatformVideo\PrivacyStatus;
 use App\Infrastructure\Database\Connection;
