@@ -70,7 +70,7 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
 		// 結果を取得
 		$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 		return array_map(
-			fn (array $row): string => (string)$row,
+			fn (array $row): string => (string)$row["video_id"],
 			$rows,
 		);
 	}
@@ -149,7 +149,7 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
 		$pdo = $this->connection->getConnection();
 
 		$stmt = $pdo->prepare(
-			'DELETE FROM platform_webhook_subscriptions
+			'DELETE FROM platform_video_update_targets
 			WHERE platform_id = :platform_id
 				AND video_id = :video_id'
 		);
@@ -176,8 +176,8 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
 
 		$stmt = $pdo->prepare(
 			sprintf(
-				'DELETE FROM platform_webhook_subscriptions
-				WHERE (platform_id, video_id) IN (?, ?)',
+				'DELETE FROM platform_video_update_targets
+				WHERE (platform_id, video_id) IN (%s)',
 				$placeholders
 			)
 		);
