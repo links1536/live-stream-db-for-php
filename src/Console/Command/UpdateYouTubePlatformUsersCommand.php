@@ -10,7 +10,7 @@ use App\Infrastructure\Lock\JobLock;
 final class UpdateYouTubePlatformUsersCommand
 {
 	// ジョブが使用するロック名
-	private const string LOCK_NAME = 'management_data_update';
+	private const string LOCK_NAME = 'update_youtube_channel';
 
 	public function __construct(
 		private JobLock $jobLock,
