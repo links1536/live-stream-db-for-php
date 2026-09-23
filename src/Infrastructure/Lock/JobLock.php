@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Lock;
 
 use App\Infrastructure\Database\Connection;
+use Psr\Log\LoggerInterface;
 use PDO;
 use RuntimeException;
 
@@ -14,6 +15,7 @@ final class JobLock
 
 	public function __construct(
 		private Connection $connection,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -44,17 +46,21 @@ final class JobLock
 		$result = $stmt->fetchColumn();
 
 		if ($result === false || $result === null) {
+			$this->logger->error("ロック失敗: " . $this->lockName);
 			throw new RuntimeException(
 				"Failed to acquire job lock: {$lockName}",
 			);
 		}
 
 		if ((int)$result !== 1) {
+			$this->logger->error("ロック失敗: " . $this->lockName);
 			return false;
 		}
 
 		// 取得したロックの名前を覚える
 		$this->lockName = $lockName;
+
+		$this->logger->debug("ロック開始: " . $this->lockName);
 
 		return true;
 	}
@@ -79,17 +85,17 @@ final class JobLock
 		$result = $stmt->fetchColumn();
 
 		if ($result === false || $result === null) {
-			throw new RuntimeException(
-				"Failed to release job lock: {$lockName}",
-			);
+			$this->logger->error("ロック解除失敗: " . $this->lockName);
+			throw new RuntimeException("Failed to release job lock: {$lockName}");
 		}
 
 		if ((int)$result !== 1) {
-			throw new RuntimeException(
-				"Job lock was not held by this connection: {$lockName}",
-			);
+			$this->logger->error("ロック解除失敗: " . $this->lockName);
+			throw new RuntimeException("Job lock was not held by this connection: {$lockName}");
 		}
 
+		$this->logger->debug("ロック解除: " . $this->lockName);
+		
 		$this->lockName = null;
 	}
 }
