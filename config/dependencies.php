@@ -9,6 +9,11 @@ use App\Http\Router;
 use Psr\Container\ContainerInterface;
 use App\Infrastructure\Database\Connection;
 
+use Monolog\Handler\StreamHandler;
+use Monolog\Level;
+use Monolog\Logger;
+use Psr\Log\LoggerInterface;
+
 //==========================================
 // DI用のAPIクライアントインポート
 
@@ -58,6 +63,24 @@ return [
 				username: $getEnv('DB_USER'),
 				password: $getEnv('DB_PASSWORD'),
 			);
+		},
+	),
+
+	//==========================================
+	// Loggerを作成するためのファクトリー
+
+	LoggerInterface::class => factory(
+		static function (): LoggerInterface {
+			$logger = new Logger('live-stream-db');
+
+			$logger->pushHandler(
+				new StreamHandler(
+					'php://stderr',
+					Level::Debug,
+				)
+			);
+
+			return $logger;
 		},
 	),
 

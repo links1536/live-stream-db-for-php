@@ -5,6 +5,7 @@
 		"php": "^8.3",
 		"ext-pdo": "*",
 		"ext-pdo_mysql": "*",
+		"monolog/monolog": "^3.12",
 		"php-di/php-di": "^7.1"
 	},
 	"autoload": {

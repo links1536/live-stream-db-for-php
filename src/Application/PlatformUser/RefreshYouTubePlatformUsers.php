@@ -92,7 +92,7 @@ final class RefreshYouTubePlatformUsers
 				),
 			);
 		} catch (Throwable $e) {
-			error_log(
+			$this->logger->error(
 				sprintf(
 					'Failed to get YouTube channel: displayId=%s message=%s',
 					$platformDisplayId->getDisplayId(),
@@ -120,7 +120,7 @@ final class RefreshYouTubePlatformUsers
 				$platformUserIds,
 			);
 		} catch (Throwable $e) {
-			error_log(
+			$this->logger->error(
 				sprintf(
 					'Failed to get YouTube channels: message=%s',
 					$e->getMessage(),
