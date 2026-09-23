@@ -18,6 +18,8 @@ use Psr\Log\LoggerInterface;
 // DI用のAPIクライアントインポート
 
 use App\Infrastructure\Platform\YouTube\YouTubeDataApiClient;
+use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
+use App\Infrastructure\Platform\YouTube\YouTubeWebSubClient;
 
 //==========================================
 // DI用のリポジトリインポート
@@ -33,6 +35,13 @@ use App\Infrastructure\Persistence\PlatformUserRepository;
 
 use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
 use App\Infrastructure\Persistence\PlatformVideoRepository;
+
+use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
+use App\Infrastructure\Persistence\PlatformWebhookSubscriptionRepository;
+
+use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
+use App\Infrastructure\Persistence\PlatformVideoUpdateTargetRepository;
+
 
 return [
 
@@ -99,6 +108,47 @@ return [
 		},
 	),
 
+	YouTubeWebhookConfig::class => factory(
+		static function (): YouTubeWebhookConfig {
+
+			// 必須環境変数
+			$getRequiredEnv = static function (string $name): string {
+				$value = getenv($name);
+
+				if ($value === false || $value === '') {
+					throw new \RuntimeException(
+						"Environment variable is not set: {$name}",
+					);
+				}
+
+				return $value;
+			};
+
+			// オプション環境変数
+			$getOptionalEnv = static function (string $name): ?string {
+				$value = getenv($name);
+
+				if ($value === false || $value === '') {
+					return null;
+				}
+
+				return $value;
+			};
+
+			return new YouTubeWebhookConfig(
+				callbackUrl: $getRequiredEnv('YOUTUBE_WEBHOOK_CALLBACK_URL'),
+				leaseSeconds: (int)$getRequiredEnv('YOUTUBE_WEBHOOK_LEASE_SECONDS'),
+				renewBeforeSeconds: (int)$getRequiredEnv('YOUTUBE_WEBHOOK_RENEW_BEFORE_SECONDS'),
+				verifyToken: $getOptionalEnv('YOUTUBE_WEBHOOK_VERIFY_TOKEN'),
+				secret: $getOptionalEnv('YOUTUBE_WEBHOOK_SECRET'),
+			);
+		},
+	),
+
+	YouTubeWebSubClient::class => autowire(
+		YouTubeWebSubClient::class,
+	),
+
 	//==========================================
 	// リポジトリをDIするためのバインド処理
 
@@ -116,6 +166,14 @@ return [
 
 	PlatformVideoRepositoryInterface::class => autowire(
 		PlatformVideoRepository::class,
+	),
+
+	PlatformWebhookSubscriptionRepositoryInterface::class => autowire(
+		PlatformWebhookSubscriptionRepository::class,
+	),
+
+	PlatformVideoUpdateTargetRepositoryInterface::class => autowire(
+		PlatformVideoUpdateTargetRepository::class,
 	),
 
 	//==========================================

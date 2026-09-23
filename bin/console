@@ -1,0 +1,39 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use App\Console\Command\UpdateYouTubePlatformUsersCommand;
+use App\Console\Command\UpdateYouTubeWebhookSubscriptionCommand;
+
+use Psr\Container\ContainerInterface;
+
+/** @var ContainerInterface $container */
+$container = require dirname(__DIR__) . '/bootstrap/app.php';
+
+// 第1引数で実行するコマンドを指定する想定
+$commandName = $argv[1] ?? null;
+
+switch ($commandName) {
+	case 'youtube:platform-users:update':
+		$command = $container->get(
+			UpdateYouTubePlatformUsersCommand::class,
+		);
+
+		exit($command->execute());
+
+	case 'youtube:webhook-subscriptions:update':
+		$command = $container->get(
+			UpdateYouTubeWebhookSubscriptionCommand::class,
+		);
+
+		exit($command->execute());
+
+	default:
+		fwrite(
+			STDERR,
+			"Unknown command: {$commandName}\n",
+		);
+
+		exit(1);
+}
