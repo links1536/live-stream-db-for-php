@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 use App\Console\Command\UpdateYouTubePlatformUsersCommand;
 use App\Console\Command\UpdateYouTubePlatformVideosCommand;
+use App\Console\Command\DeleteExpiredPlatformVideosCommand;
 use App\Console\Command\UpdateYouTubeWebhookSubscriptionCommand;
 
 use Psr\Container\ContainerInterface;
@@ -33,6 +34,13 @@ switch ($commandName) {
 	case 'youtube:webhook-subscriptions:update':
 		$command = $container->get(
 			UpdateYouTubeWebhookSubscriptionCommand::class,
+		);
+
+		exit($command->execute());
+
+	case 'all:platform-videos:delete-expired':
+		$command = $container->get(
+			DeleteExpiredPlatformVideosCommand::class,
 		);
 
 		exit($command->execute());

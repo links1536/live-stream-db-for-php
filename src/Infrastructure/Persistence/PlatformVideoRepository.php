@@ -299,6 +299,32 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
 			'video_id' => $video->getVideoId(),
 		]);
 	}
+	
+	public function deleteExpired(
+		DateTimeImmutable $videoExpiredBefore,
+		DateTimeImmutable $liveExpiredBefore,
+	): int
+	{
+		$pdo = $this->connection->getConnection();
+
+		// ステータスが動画なら公開から〇日、配信終了なら実終了時間から〇日といった形で削除する
+		$stmt = $pdo->prepare(
+			'DELETE FROM platform_videos
+			WHERE  (status = :status_video AND published_at <= :video_expired_before)
+				OR (status = :status_archive AND actual_end_at <= :live_expired_before)'
+		);
+
+		$stmt->execute([
+			'status_video' => PlatformVideoStatus::Video->value,
+			'video_expired_before' => DatabaseDateTime::format($videoExpiredBefore),
+
+			'status_archive' => PlatformVideoStatus::LiveEnded->value,
+			'live_expired_before' => DatabaseDateTime::format($liveExpiredBefore),
+		]);
+
+		// 削除件数とかみたいので、更新行数を返す
+		return $stmt->rowCount();
+	}
 
 	/**
 	 * @param array{

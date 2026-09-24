@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\PlatformVideo;
 
 use App\Domain\Platform\PlatformId;
+use DateTimeImmutable;
 
 interface PlatformVideoRepositoryInterface
 {
@@ -39,4 +40,9 @@ interface PlatformVideoRepositoryInterface
 	public function saveAll(array $videos): void;
 
 	public function delete(PlatformVideo $video): void;
+
+	public function deleteExpired(
+		DateTimeImmutable $videoExpiredBefore,
+		DateTimeImmutable $liveExpiredBefore,
+	): int;
 }
