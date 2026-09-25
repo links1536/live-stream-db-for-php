@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace App\Application\PlatformWebhookSubscription;
 
 use App\Domain\Platform\PlatformId;
-use App\Domain\PlatformUser\PlatformUser;
-use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
-use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
 use App\Infrastructure\Database\DatabaseDateTime;
 use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
@@ -20,7 +17,6 @@ use Throwable;
 final class UpdateYouTubeWebhookSubscriptions
 {
 	public function __construct(
-		private PlatformUserRepositoryInterface $platformUserRepository,
 		private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
 		private YouTubeWebhookConfig $youTubeWebSubConfig,
 		private YouTubeWebSubClient $youTubeWebSubClient,
@@ -40,7 +36,17 @@ final class UpdateYouTubeWebhookSubscriptions
 
 		foreach ($platformUserIds as $platformUserId) {
 			$this->logger->info("Subscribe " . $platformUserId);
-			$this->youTubeWebSubClient->subscribe($platformUserId);
+			
+			try {
+				$this->youTubeWebSubClient->subscribe($platformUserId);
+			} catch (Throwable $e) {
+				$this->logger->error(
+					sprintf(
+						'Failed to YouTube Websub Subscribe: message=%s',
+						$e->getMessage(),
+					),
+				);
+			}
 		}
 	}
 }
