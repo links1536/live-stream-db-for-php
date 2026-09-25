@@ -10,6 +10,7 @@ use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
 use App\Domain\Talent\TalentPlatformDisplayId;
 use App\Domain\Talent\TalentRepositoryInterface;
 use App\Infrastructure\Platform\YouTube\YouTubeDataApiClient;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 final class RefreshYouTubePlatformUsers
@@ -20,6 +21,7 @@ final class RefreshYouTubePlatformUsers
 		private TalentRepositoryInterface $talentRepository,
 		private PlatformUserRepositoryInterface $platformUserRepository,
 		private YouTubeDataApiClient $youTubeDataApiClient,
+		private LoggerInterface $logger,
 	) {
 	}
 
