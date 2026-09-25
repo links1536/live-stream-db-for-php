@@ -26,12 +26,12 @@ final class YouTubeVideo
 		return $this->id;
 	}
 
-	public function getChannelId(): ?string
+	public function getChannelId(): string
 	{
 		return $this->channelId;
 	}
 
-	public function getTitle(): ?string
+	public function getTitle(): string
 	{
 		return $this->title;
 	}

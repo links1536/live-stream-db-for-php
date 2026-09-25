@@ -89,7 +89,7 @@ final class ReceiveYouTubeWebhook
 		$xml->registerXPathNamespace('yt', 'http://www.youtube.com/xml/schemas/2015');
 
 		$entries = $xml->entry;
-		if ($entries === false) {
+		if ($this->invalidNode($entries)) {
 			return Response::text('', 200);
 		}
 
@@ -98,10 +98,8 @@ final class ReceiveYouTubeWebhook
 			$videoIdNodes = $entry->xpath("yt:videoId");
 			$updatedNodes = $entry->updated;
 
-			if ($videoIdNodes === false
-			 || $updatedNodes === false
-			 || $videoIdNodes === []
-			 || $updatedNodes === []
+			if ($this->invalidNode($videoIdNodes)
+			 || $this->invalidNode($updatedNodes)
 			) {
 				continue;
 			}
@@ -130,5 +128,12 @@ final class ReceiveYouTubeWebhook
 		}
 		// 通知するものがない場合も 200 を返す
 		return Response::text('', 200);
+	}
+
+	private function invalidNode(mixed $node) : bool
+	{
+		return $node === false
+			|| $node === null
+			|| $node === [];
 	}
 }

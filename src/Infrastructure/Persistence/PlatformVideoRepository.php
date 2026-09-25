@@ -217,7 +217,7 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
 	}
 
 	/**
-	 * @param PlatformVideo[]
+	 * @param PlatformVideo[] $videos
 	 */
 	public function saveAll(array $videos): void
 	{

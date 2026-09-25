@@ -204,7 +204,7 @@ final class TalentRepository implements TalentRepositoryInterface
 	 * @param array{
 	 *     id: string,
 	 *     name: string,
-	 *     colorCode: string
+	 *     color_code: string
 	 * } $row
 	 */
 	private function mapToEntity(array $row): Talent
