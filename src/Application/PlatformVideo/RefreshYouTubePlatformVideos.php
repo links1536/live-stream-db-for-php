@@ -82,11 +82,10 @@ final class RefreshYouTubePlatformVideos
 
 			$status = PlatformVideoStatus::Video;
 
-			$privacyStatus = match($video->getPrivacyStatus()) {
-				'unlisted' => PrivacyStatus::Unlisted,
-				'private' => PrivacyStatus::Private,
-				'public' => PrivacyStatus::Public,
-			};
+			$privacyStatus = $this->resolvePrivacyStatus(
+				$video->getId(),
+				$video->getPrivacyStatus(),
+			);
 			
 			if ($video->getActualEndAt() !== null) {
 				$status = PlatformVideoStatus::LiveEnded;
@@ -117,5 +116,32 @@ final class RefreshYouTubePlatformVideos
 
 		$this->platformVideoRepository->saveAll($platformVideos);
 		$this->platformVideoUpdateTargetRepository->deleteAllByPlatformIdAndVideoIds(PlatformId::YouTube, $receivedIds);
+	}
+
+	private function resolvePrivacyStatus(
+		string $videoId,
+		string $privacyStatus,
+	): PrivacyStatus {
+		return match($privacyStatus) {
+			'unlisted' => PrivacyStatus::Unlisted,
+			'private' => PrivacyStatus::Private,
+			'public' => PrivacyStatus::Public,
+			default => $this->resolveUnknownPrivacyStatus($videoId, $privacyStatus),
+		};
+	}
+
+	private function resolveUnknownPrivacyStatus(
+		string $videoId,
+		string $privacyStatus,
+	): PrivacyStatus {
+		$this->logger->warning(
+			'Unknown YouTube video privacy status',
+			[
+				'videoId' => $videoId,
+				'privacyStatus' => $privacyStatus,
+			],
+		);
+
+		return PrivacyStatus::Unknown;
 	}
 }
