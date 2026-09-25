@@ -19,6 +19,11 @@ final class YouTubeChannel
 		return $this->id;
 	}
 
+	public function getHandle(): string
+	{
+		return $this->handle;
+	}
+
 	public function getName(): ?string
 	{
 		return $this->name;
