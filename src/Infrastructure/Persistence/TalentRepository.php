@@ -104,7 +104,7 @@ final class TalentRepository implements TalentRepositoryInterface
 	}
 
 	/**
-	 * @param string[]
+	 * @param string[] $talentIds,
 	 * @return array<string, TalentPlatformDisplayId[]>
 	 */
 	public function findAllPlatformDisplayIdsByTalentIds(array $talentIds): array
@@ -149,7 +149,6 @@ final class TalentRepository implements TalentRepositoryInterface
 	}
 
 	/**
-	 * @param PlatformId
 	 * @return TalentPlatformDisplayId[]
 	 */
 	public function findAllPlatformDisplayIdsByPlatformId(PlatformId $platformId): array

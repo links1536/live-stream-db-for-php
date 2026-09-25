@@ -220,7 +220,7 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
 	 * @param array{
 	 *     platform_id : string,
 	 *     platform_user_id : string,
-	 *     lease_expires_at : string | null (DATE_TIME),
+	 *     lease_expires_at : string | null,
 	 * } $row
 	 */
 	private function mapToEntity(array $row): PlatformWebhookSubscription

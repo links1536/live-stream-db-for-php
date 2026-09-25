@@ -35,7 +35,7 @@ interface PlatformVideoRepositoryInterface
 	public function save(PlatformVideo $video): void;
 
 	/**
-	 * @param PlatformVideo[]
+	 * @param PlatformVideo[] $videos,
 	 */
 	public function saveAll(array $videos): void;
 

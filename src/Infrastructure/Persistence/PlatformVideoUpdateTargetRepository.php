@@ -228,7 +228,7 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
 	 * @param array{
 	 *     platform_id : string,
 	 *     video_id : string,
-	 *     detected_at : string (DATE_TIME),
+	 *     detected_at : string,
 	 * } $row
 	 */
 	private function mapToEntity(array $row): PlatformVideoUpdateTarget

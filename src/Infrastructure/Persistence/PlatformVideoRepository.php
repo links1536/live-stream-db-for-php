@@ -335,10 +335,10 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
 	 *     thumbnail_url : string,
 	 *     status : int,
 	 *     privacy_status : int,
-	 *     published_at : string | null (DATETIME),
-	 *     scheduled_start_at : string | null (DATETIME),
-	 *     actual_start_at : string | null (DATETIME),
-	 *     actual_end_at : string | null (DATETIME),
+	 *     published_at : string | null,
+	 *     scheduled_start_at : string | null,
+	 *     actual_start_at : string | null,
+	 *     actual_end_at : string | null,
 	 * } $row
 	 */
 	private function mapToEntity(array $row): PlatformVideo

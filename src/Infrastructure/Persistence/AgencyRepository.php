@@ -82,7 +82,7 @@ final class AgencyRepository implements AgencyRepositoryInterface
 	}
 
 	/**
-	 * @param string[]
+	 * @param string[] $talentIds,
 	 * @return array<string, string[]>
 	 */
 	public function findIdsByTalentIds(array $talentIds): array

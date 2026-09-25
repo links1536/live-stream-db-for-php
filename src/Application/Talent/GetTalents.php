@@ -23,8 +23,8 @@ final class GetTalents
 	 * @return array{
 	 *     id: string,
 	 *     name: string,
-	 *     colorCode: string
-	 *     agencies: string[]
+	 *     colorCode: string,
+	 *     agencies: string[],
 	 *     platformDisplayIds: array{
 	 *         platform: string,
 	 *         displayId: string,

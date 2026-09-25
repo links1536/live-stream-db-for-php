@@ -15,13 +15,6 @@ final class TalentController
 	) {
 	}
 
-	/**
-	 * @return array<int, array{
-	 *     id: string,
-	 *     name: string,
-	 *     colorCode: string|null
-	 * }>
-	 */
 	public function index(): Response
 	{
 		$talents = $this->getTalents->execute();

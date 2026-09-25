@@ -43,7 +43,7 @@ final class YouTubeDataApiClient
 	}
 
 	/**
-	 * @param string[] $channelIds
+	 * @param string[] $channelIds,
 	 * @return array<string, YouTubeChannel>
 	 */
 	public function findChannelsByIds(array $channelIds): array
@@ -84,7 +84,7 @@ final class YouTubeDataApiClient
 	}
 
 	/**
-	 * @param string[] $videoIds
+	 * @param string[] $videoIds,
 	 * @return array<string, YouTubeVideo>
 	 */
 	public function findVideosByIds(array $videoIds): array
