@@ -11,6 +11,7 @@ use App\Domain\PlatformVideo\PrivacyStatus;
 use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Infrastructure\Platform\YouTube\YouTubeDataApiClient;
+use App\Infrastructure\Logging\ContextLogger;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -22,20 +23,37 @@ final class RefreshYouTubePlatformVideos
 		private PlatformVideoRepositoryInterface $platformVideoRepository,
 		private PlatformVideoUpdateTargetRepositoryInterface $platformVideoUpdateTargetRepository,
 		private YouTubeDataApiClient $youTubeDataApiClient,
-		private LoggerInterface $logger,
+		LoggerInterface $logger,
 	) {
+		$this->logger = new ContextLogger($logger, [
+			'platform' => 'youtube',
+			'operation' => 'platform-video-refresh',
+		]);
 	}
+
+	private LoggerInterface $logger;
 
 	public function execute(): void
 	{
-		$this->logger->debug("App\Application\PlatformVideo\RefreshYouTubePlatformVideos START");
-
 		// 既にDBへ登録されている動画情報を取得
 		$platformVideoIds = $this->platformVideoRepository->findIdsByPlatformId(PlatformId::YouTube);
 		$updateTargetIds = $this->platformVideoUpdateTargetRepository->findIdsByPlatformId(PlatformId::YouTube);
 
 		$requestIds = array_merge($platformVideoIds, $updateTargetIds);
 		$requestIds = array_unique($requestIds);
+
+		if ($requestIds === []) {
+			$this->logger->debug(
+				'[YouTube 動画更新] 対象なし',
+				[
+					'registeredVideoCount' => count($platformVideoIds),
+					'updateTargetCount' => count($updateTargetIds),
+					'requestCount' => 0,
+				],
+			);
+
+			return;
+		}
 
 		// platform_user_idが判明しているものはまとめて取得
 		$chunks = array_chunk(
@@ -53,16 +71,22 @@ final class RefreshYouTubePlatformVideos
 	 */
 	private function updatePlatformVideos(array $platformVideoIds): void
 	{
-		$this->logger->debug("Request Count: " . count($platformVideoIds));
+		$this->logger->debug(
+			'[YouTube 動画更新] 一括開始',
+			[
+				'requestCount' => count($platformVideoIds),
+			],
+		);
 
 		try {
 			$videos = $this->youTubeDataApiClient->findVideosByIds($platformVideoIds);
 		} catch (Throwable $e) {
 			$this->logger->error(
-				sprintf(
-					'Failed to get YouTube videos: message=%s',
-					$e->getMessage(),
-				),
+				'[YouTube 動画更新] 一括更新に失敗',
+				[
+					'requestCount' => count($platformVideoIds),
+					'exception' => $e,
+				],
 			);
 
 			return;
@@ -72,11 +96,16 @@ final class RefreshYouTubePlatformVideos
 		$receivedIds = [];
 
 		foreach ($platformVideoIds as $platformVideoId) {
-			$this->logger->debug("Video Id: " . $platformVideoId);
-
 			$video = $videos[$platformVideoId] ?? null;
 
 			if ($video === null) {
+				$this->logger->debug(
+					'[YouTube 動画更新] API応答にありません',
+					[
+						'videoId' => $platformVideoId,
+					],
+				);
+
 				continue;
 			}
 
@@ -97,6 +126,16 @@ final class RefreshYouTubePlatformVideos
 				$status = PlatformVideoStatus::Upcoming;
 			}
 
+			$this->logger->debug(
+				'[YouTube 動画更新] 処理',
+				[
+					'videoId' => $video->getId(),
+					'platformUserId' => $video->getChannelId(),
+					'status' => $status->name,
+					'privacyStatus' => $privacyStatus->name,
+				],
+			);
+
 			$receivedIds[] = $video->getId();
 
 			$platformVideos[] = new PlatformVideo(
@@ -116,6 +155,15 @@ final class RefreshYouTubePlatformVideos
 
 		$this->platformVideoRepository->saveAll($platformVideos);
 		$this->platformVideoUpdateTargetRepository->deleteAllByPlatformIdAndVideoIds(PlatformId::YouTube, $receivedIds);
+
+		$this->logger->debug(
+			'[YouTube 動画更新] 一括完了',
+			[
+				'requestCount' => count($platformVideoIds),
+				'savedCount' => count($platformVideos),
+				'completedUpdateTargetCount' => count($receivedIds),
+			],
+		);
 	}
 
 	private function resolvePrivacyStatus(
@@ -135,7 +183,7 @@ final class RefreshYouTubePlatformVideos
 		string $privacyStatus,
 	): PrivacyStatus {
 		$this->logger->warning(
-			'Unknown YouTube video privacy status',
+			'[YouTube 動画更新] 公開設定が未知です',
 			[
 				'videoId' => $videoId,
 				'privacyStatus' => $privacyStatus,

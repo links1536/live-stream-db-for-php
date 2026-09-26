@@ -6,7 +6,6 @@ namespace App\Console\Command;
 
 use App\Application\PlatformWebhookSubscription\UpdateYouTubeWebhookSubscriptions;
 use App\Infrastructure\Lock\JobLock;
-use Psr\Log\LoggerInterface;
 
 // App\Console\Command\UpdateYouTubeWebhookSubscriptionCommand
 final class UpdateYouTubeWebhookSubscriptionCommand
@@ -17,7 +16,6 @@ final class UpdateYouTubeWebhookSubscriptionCommand
 	public function __construct(
 		private JobLock $jobLock,
 		private UpdateYouTubeWebhookSubscriptions $updateYouTubeWebhookSubscription,
-		private LoggerInterface $logger,
 	) {
 	}
 
@@ -27,10 +25,7 @@ final class UpdateYouTubeWebhookSubscriptionCommand
 			return 0;
 		}
 
-		
 		try {
-			$this->logger->debug("updateYouTubeWebhookSubscription->execute");
-
 			// アプリケーション層の更新処理を呼び出す
 			$this->updateYouTubeWebhookSubscription->execute();
 

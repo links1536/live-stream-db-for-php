@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Platform\YouTube;
 
+use App\Infrastructure\Logging\ContextLogger;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
@@ -16,13 +17,31 @@ final class YouTubeWebSubClient
 
 	public function __construct(
 		private YouTubeWebhookConfig $config,
-		private LoggerInterface $logger,
+		LoggerInterface $logger,
 	) {
+		$this->logger = new ContextLogger(
+			$logger,
+			[
+				'platform' => 'youtube',
+				'operation' => 'websub',
+			],
+		);
 	}
+
+	private LoggerInterface $logger;
 
 	public function subscribe(
 		string $channelId,
 	): void {
+		$startedAt = hrtime(true);
+
+		$this->logger->debug(
+			'[WebSub] 購読開始',
+			[
+				'channelId' => $channelId,
+			],
+		);
+
 		$topicUrl = self::TOPIC_URL . '?' . http_build_query([ 'channel_id' => $channelId, ], '', '&', PHP_QUERY_RFC3986);
 
 		$params = [
@@ -49,6 +68,13 @@ final class YouTubeWebSubClient
 		$curl = curl_init(self::HUB_URL);
 
 		if ($curl === false) {
+			$this->logger->warning(
+				'[WebSub] cURL初期化に失敗',
+				[
+					'channelId' => $channelId,
+				],
+			);
+
 			throw new RuntimeException('Failed to initialize cURL');
 		}
 
@@ -71,8 +97,18 @@ final class YouTubeWebSubClient
 
 		if ($responseBody === false) {
 			$errorMessage = curl_error($curl);
+			$durationMs = (hrtime(true) - $startedAt) / 1_000_000;
 
 			curl_close($curl);
+
+			$this->logger->warning(
+				'[WebSub] 購読に失敗',
+				[
+					'channelId' => $channelId,
+					'durationMs' => $durationMs,
+					'errorMessage' => $errorMessage,
+				],
+			);
 
 			throw new RuntimeException(
 				sprintf(
@@ -83,10 +119,30 @@ final class YouTubeWebSubClient
 		}
 
 		$statusCode = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+		$durationMs = (hrtime(true) - $startedAt) / 1_000_000;
 
 		curl_close($curl);
 
+		$this->logger->debug(
+			'[WebSub] 購読レスポンス受信',
+			[
+				'channelId' => $channelId,
+				'statusCode' => $statusCode,
+				'durationMs' => $durationMs,
+				'responseLength' => strlen($responseBody),
+			],
+		);
+
 		if ($statusCode < 200 || $statusCode >= 300) {
+			$this->logger->warning(
+				'[WebSub] エラーレスポンスを受信',
+				[
+					'channelId' => $channelId,
+					'statusCode' => $statusCode,
+					'responseLength' => strlen($responseBody),
+				],
+			);
+
 			throw new RuntimeException(
 				sprintf(
 					'YouTube WebSub subscription request returned HTTP %d: %s',
@@ -95,5 +151,14 @@ final class YouTubeWebSubClient
 				),
 			);
 		}
+
+		$this->logger->debug(
+			'[WebSub] 購読成功',
+			[
+				'channelId' => $channelId,
+				'statusCode' => $statusCode,
+				'durationMs' => $durationMs,
+			],
+		);
 	}
 }

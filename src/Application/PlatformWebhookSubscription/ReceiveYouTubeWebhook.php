@@ -9,6 +9,7 @@ use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTarget;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Infrastructure\Database\DatabaseDateTime;
+use App\Infrastructure\Logging\ContextLogger;
 use App\Http\Response;
 use Psr\Log\LoggerInterface;
 use DateTimeImmutable;
@@ -20,9 +21,15 @@ final class ReceiveYouTubeWebhook
 	public function __construct(
 		private YouTubeWebhookConfig $webhookConfig,
 		private PlatformVideoUpdateTargetRepositoryInterface $platformVideoUpdateTargetRepository,
-		private LoggerInterface $logger,
+		LoggerInterface $logger,
 	) {
+		$this->logger = new ContextLogger($logger, [
+			'platform' => 'youtube',
+			'operation' => 'webhook-receive',
+		]);
 	}
+
+	private LoggerInterface $logger;
 
 	/**
 	 * @return Response
@@ -52,9 +59,9 @@ final class ReceiveYouTubeWebhook
 		// 片方だけ存在する場合は不一致
 		if ($hasWebhookSecret !== $hasSignatureHeader) {
 			if ($webhookSecret === null)
-				$this->logger->error('ヘッダーはSecretを設定されていますが、環境変数は設定されていません');
+				$this->logger->error('署名検証用Secretが未設定です');
 			if ($signatureHeader === null)
-				$this->logger->error('環境変数はSecretを設定されていますが、ヘッダーは設定されていません');
+				$this->logger->error('署名ヘッダーがありません');
 			return Response::text('', 403);
 		}
 
@@ -63,7 +70,7 @@ final class ReceiveYouTubeWebhook
 
 			if (!hash_equals($expectedSignature, $signatureHeader)) {
 				// 署名不一致 → 偽通知
-				$this->logger->error("署名が不一致です");
+				$this->logger->error('署名が一致しません');
 				return Response::text('', 403);
 			}
 		}
@@ -75,7 +82,7 @@ final class ReceiveYouTubeWebhook
 		$xml = simplexml_load_string($rawBody);
 		if ($xml === false) {
 			libxml_clear_errors();
-			$this->logger->error("XMLのパースに失敗しました");
+			$this->logger->error('Webhook XMLの解析に失敗');
 			return Response::text('', 400);
 		}
 
@@ -111,7 +118,13 @@ final class ReceiveYouTubeWebhook
 				continue;
 			}
 
-			$this->logger->debug("VideoId: " . $videoId . " Updated: " . $updatedAt);
+			$this->logger->debug(
+				'Webhook動画更新を受信',
+				[
+					'videoId' => $videoId,
+					'updatedAt' => $updatedAt,
+				],
+			);
 			
 			$updates[] = new PlatformVideoUpdateTarget(
 				platformId: PlatformId::YouTube,

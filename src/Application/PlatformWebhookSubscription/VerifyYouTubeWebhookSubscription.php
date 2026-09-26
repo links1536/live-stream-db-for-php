@@ -9,6 +9,7 @@ use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
 use App\Http\Response;
 use App\Infrastructure\Database\DatabaseDateTime;
+use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -20,9 +21,15 @@ final class VerifyYouTubeWebhookSubscription
 	public function __construct(
 		private YouTubeWebhookConfig $webhookConfig,
 		private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
-		private LoggerInterface $logger,
+		LoggerInterface $logger,
 	) {
+		$this->logger = new ContextLogger($logger, [
+			'platform' => 'youtube',
+			'operation' => 'webhook-verify',
+		]);
 	}
+
+	private LoggerInterface $logger;
 
 	/**
 	 * @return Response

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Infrastructure\Platform\YouTube;
 
 use App\Infrastructure\Database\DatabaseDateTime;
+use App\Infrastructure\Logging\ContextLogger;
 use DateTimeImmutable;
 use JsonException;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 final class YouTubeDataApiClient
@@ -17,8 +19,18 @@ final class YouTubeDataApiClient
 
 	public function __construct(
 		private string $apiKey,
+		LoggerInterface $logger,
 	) {
+		$this->logger = new ContextLogger(
+			$logger,
+			[
+				'platform' => 'youtube',
+				'operation' => 'data-api',
+			],
+		);
 	}
+
+	private LoggerInterface $logger;
 
 	public function findChannelByHandle(string $handle): ?YouTubeChannel
 	{
@@ -132,6 +144,15 @@ final class YouTubeDataApiClient
 		string $path,
 		array $parameters,
 	): array {
+		$startedAt = hrtime(true);
+
+		$this->logger->debug(
+			'[YouTube Data API] リクエスト開始',
+			[
+				'path' => $path,
+			],
+		);
+
 		$parameters['key'] = $this->apiKey;
 
 		$url = self::BASE_URL . $path . '?' . http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
@@ -139,6 +160,13 @@ final class YouTubeDataApiClient
 		$curl = curl_init($url);
 
 		if ($curl === false) {
+			$this->logger->warning(
+				'[YouTube Data API] cURL初期化に失敗',
+				[
+					'path' => $path,
+				],
+			);
+
 			throw new RuntimeException('cURLの初期化に失敗しました');
 		}
 
@@ -158,8 +186,18 @@ final class YouTubeDataApiClient
 
 		if ($responseBody === false) {
 			$errorMessage = curl_error($curl);
+			$durationMs = (hrtime(true) - $startedAt) / 1_000_000;
 
 			curl_close($curl);
+
+			$this->logger->warning(
+				'[YouTube Data API] リクエスト失敗',
+				[
+					'path' => $path,
+					'durationMs' => $durationMs,
+					'errorMessage' => $errorMessage,
+				],
+			);
 
 			throw new RuntimeException(
 				sprintf(
@@ -170,16 +208,43 @@ final class YouTubeDataApiClient
 		}
 
 		$statusCode = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+		$durationMs = (hrtime(true) - $startedAt) / 1_000_000;
 
 		curl_close($curl);
+
+		$this->logger->debug(
+			'[YouTube Data API] レスポンス受信',
+			[
+				'path' => $path,
+				'statusCode' => $statusCode,
+				'durationMs' => $durationMs,
+				'responseLength' => strlen($responseBody),
+			],
+		);
 
 		try {
 			$response = json_decode($responseBody, true, flags: JSON_THROW_ON_ERROR);
 		} catch (JsonException $e) {
+			$this->logger->warning(
+				'[YouTube Data API] JSON以外のレスポンスを受信',
+				[
+					'path' => $path,
+					'statusCode' => $statusCode,
+				],
+			);
+
 			throw new RuntimeException('YouTube Data APIのレスポンスをJSONとして解析できませんでした', previous: $e);
 		}
 
 		if (!is_array($response)) {
+			$this->logger->warning(
+				'[YouTube Data API] レスポンス形式が不正',
+				[
+					'path' => $path,
+					'statusCode' => $statusCode,
+				],
+			);
+
 			throw new RuntimeException('YouTube Data APIから不正なレスポンスが返されました');
 		}
 
@@ -190,6 +255,15 @@ final class YouTubeDataApiClient
 				$errorMessage = 'Unknown error';
 			}
 
+			$this->logger->warning(
+				'[YouTube Data API] エラーレスポンスを受信',
+				[
+					'path' => $path,
+					'statusCode' => $statusCode,
+					'errorMessage' => $errorMessage,
+				],
+			);
+
 			throw new RuntimeException(
 				sprintf(
 					'YouTube Data APIからエラーが返されました HTTP %d: %s',
@@ -198,6 +272,15 @@ final class YouTubeDataApiClient
 				),
 			);
 		}
+
+		$this->logger->debug(
+			'[YouTube Data API] リクエスト成功',
+			[
+				'path' => $path,
+				'statusCode' => $statusCode,
+				'durationMs' => $durationMs,
+			],
+		);
 
 		return $response;
 	}

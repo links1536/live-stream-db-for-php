@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Lock;
 
+use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Database\Connection;
 use Psr\Log\LoggerInterface;
 use PDO;
@@ -15,9 +16,14 @@ final class JobLock
 
 	public function __construct(
 		private Connection $connection,
-		private LoggerInterface $logger,
+		LoggerInterface $logger,
 	) {
+		$this->logger = new ContextLogger($logger, [
+			'operation' => 'database-lock',
+		]);
 	}
+
+	private LoggerInterface $logger;
 
 	public function acquire(string $lockName): bool
 	{
@@ -46,21 +52,36 @@ final class JobLock
 		$result = $stmt->fetchColumn();
 
 		if ($result === false || $result === null) {
-			$this->logger->error("ロック失敗: " . $this->lockName);
+			$this->logger->error(
+				'ロック取得に失敗',
+				[
+					'lockName' => $this->lockName,
+				],
+			);
 			throw new RuntimeException(
 				"Failed to acquire job lock: {$lockName}",
 			);
 		}
 
 		if ((int)$result !== 1) {
-			$this->logger->error("ロック失敗: " . $this->lockName);
+			$this->logger->error(
+				'ロック取得に失敗',
+				[
+					'lockName' => $this->lockName,
+				],
+			);
 			return false;
 		}
 
 		// 取得したロックの名前を覚える
 		$this->lockName = $lockName;
 
-		$this->logger->debug("ロック開始: " . $this->lockName);
+		$this->logger->debug(
+			'ロックを取得',
+			[
+				'lockName' => $this->lockName,
+			],
+		);
 
 		return true;
 	}
@@ -85,16 +106,31 @@ final class JobLock
 		$result = $stmt->fetchColumn();
 
 		if ($result === false || $result === null) {
-			$this->logger->error("ロック解除失敗: " . $this->lockName);
+			$this->logger->error(
+				'ロック解放に失敗',
+				[
+					'lockName' => $this->lockName,
+				],
+			);
 			throw new RuntimeException("Failed to release job lock: {$lockName}");
 		}
 
 		if ((int)$result !== 1) {
-			$this->logger->error("ロック解除失敗: " . $this->lockName);
+			$this->logger->error(
+				'ロック解放に失敗',
+				[
+					'lockName' => $this->lockName,
+				],
+			);
 			throw new RuntimeException("Job lock was not held by this connection: {$lockName}");
 		}
 
-		$this->logger->debug("ロック解除: " . $this->lockName);
+		$this->logger->debug(
+			'ロックを解放',
+			[
+				'lockName' => $this->lockName,
+			],
+		);
 		
 		$this->lockName = null;
 	}

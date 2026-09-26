@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\PlatformVideo;
 
+use App\Infrastructure\Logging\ContextLogger;
 use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
 use Psr\Log\LoggerInterface;
 use DateTimeImmutable;
@@ -16,9 +17,14 @@ final class DeleteExpiredPlatformVideos
 
 	public function __construct(
 		private PlatformVideoRepositoryInterface $platformVideoRepository,
-		private LoggerInterface $logger,
+		LoggerInterface $logger,
 	) {
+		$this->logger = new ContextLogger($logger, [
+			'operation' => 'platform-video-expiration-delete',
+		]);
 	}
+
+	private LoggerInterface $logger;
 
 	public function execute(): void
 	{
@@ -37,7 +43,12 @@ final class DeleteExpiredPlatformVideos
 		$deleteCount = $this->platformVideoRepository->deleteExpired($expiredBefore, $expiredBefore);
 
 		if($deleteCount > 0){
-			$this->logger->debug("期限切れのため、" . $deleteCount . "件の動画情報を削除しました");
+			$this->logger->debug(
+				'期限切れ動画を削除',
+				[
+					'deletedCount' => $deleteCount,
+				],
+			);
 		}
 	}
 }

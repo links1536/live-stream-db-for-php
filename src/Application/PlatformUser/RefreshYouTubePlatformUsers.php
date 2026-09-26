@@ -10,6 +10,7 @@ use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
 use App\Domain\Talent\TalentPlatformDisplayId;
 use App\Domain\Talent\TalentRepositoryInterface;
 use App\Infrastructure\Platform\YouTube\YouTubeDataApiClient;
+use App\Infrastructure\Logging\ContextLogger;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -21,9 +22,15 @@ final class RefreshYouTubePlatformUsers
 		private TalentRepositoryInterface $talentRepository,
 		private PlatformUserRepositoryInterface $platformUserRepository,
 		private YouTubeDataApiClient $youTubeDataApiClient,
-		private LoggerInterface $logger,
+		LoggerInterface $logger,
 	) {
+		$this->logger = new ContextLogger($logger, [
+			'platform' => 'youtube',
+			'operation' => 'platform-user-refresh',
+		]);
 	}
+
+	private LoggerInterface $logger;
 
 	public function execute(): void
 	{
@@ -32,6 +39,26 @@ final class RefreshYouTubePlatformUsers
 
 		// 既にDBへ登録されているYouTubeユーザーを取得
 		$platformUsers = $this->platformUserRepository->findAllByPlatformId(PlatformId::YouTube);
+
+		if ($platformDisplayIds === []) {
+			$this->logger->debug(
+				'[YouTube ユーザー更新] 対象なし',
+				[
+					'displayIdCount' => 0,
+					'registeredUserCount' => count($platformUsers),
+					'requestCount' => 0,
+				],
+			);
+			return;
+		}
+
+		$this->logger->debug(
+			'[YouTube ユーザー更新] 対象を取得',
+			[
+				'displayIdCount' => count($platformDisplayIds),
+				'registeredUserCount' => count($platformUsers),
+			],
+		);
 
 		$platformUsersByDisplayId = [];
 
@@ -48,12 +75,28 @@ final class RefreshYouTubePlatformUsers
 
 			// platform_usersへ未登録の場合は表示IDからチャンネル情報を取得
 			if ($platformUser === null) {
+				$this->logger->debug(
+					'[YouTube ユーザー更新] 作成対象',
+					[
+						'talentId' => $platformDisplayId->getTalentId(),
+						'displayId' => $platformDisplayId->getDisplayId(),
+					],
+				);
+
 				$this->createPlatformUser(
 					$platformDisplayId,
 				);
 
 				continue;
 			}
+
+			$this->logger->debug(
+				'[YouTube ユーザー更新] 更新対象',
+				[
+					'platformUserId' => $platformUser->getPlatformUserId(),
+					'displayId' => $platformUser->getDisplayId(),
+				],
+			);
 
 			$registeredPlatformUsers[] = $platformUser;
 		}
@@ -80,6 +123,13 @@ final class RefreshYouTubePlatformUsers
 			);
 
 			if ($channel === null) {
+				$this->logger->debug(
+					'[YouTube ユーザー更新] 表示IDから見つかりません',
+					[
+						'talentId' => $platformDisplayId->getTalentId(),
+						'displayId' => $platformDisplayId->getDisplayId(),
+					],
+				);
 				return;
 			}
 
@@ -93,13 +143,22 @@ final class RefreshYouTubePlatformUsers
 					iconUrl: $channel->getIconUrl(),
 				),
 			);
+
+			$this->logger->debug(
+				'[YouTube ユーザー更新] 作成',
+				[
+					'talentId' => $platformDisplayId->getTalentId(),
+					'displayId' => $platformDisplayId->getDisplayId(),
+					'platformUserId' => $channel->getId(),
+				],
+			);
 		} catch (Throwable $e) {
 			$this->logger->error(
-				sprintf(
-					'Failed to get YouTube channel: displayId=%s message=%s',
-					$platformDisplayId->getDisplayId(),
-					$e->getMessage(),
-				),
+				'[YouTube ユーザー更新] 作成に失敗',
+				[
+					'displayId' => $platformDisplayId->getDisplayId(),
+					'exception' => $e,
+				],
 			);
 		}
 	}
@@ -123,10 +182,11 @@ final class RefreshYouTubePlatformUsers
 			);
 		} catch (Throwable $e) {
 			$this->logger->error(
-				sprintf(
-					'Failed to get YouTube channels: message=%s',
-					$e->getMessage(),
-				),
+				'[YouTube ユーザー更新] 一括更新に失敗',
+				[
+					'requestCount' => count($platformUserIds),
+					'exception' => $e,
+				],
 			);
 
 			return;
@@ -138,6 +198,14 @@ final class RefreshYouTubePlatformUsers
 			] ?? null;
 
 			if ($channel === null) {
+				$this->logger->debug(
+					'[YouTube ユーザー更新] API応答にありません',
+					[
+						'platformUserId' => $platformUser->getPlatformUserId(),
+						'displayId' => $platformUser->getDisplayId(),
+					],
+				);
+
 				continue;
 			}
 
@@ -150,6 +218,14 @@ final class RefreshYouTubePlatformUsers
 					name: $channel->getName(),
 					iconUrl: $channel->getIconUrl(),
 				),
+			);
+
+			$this->logger->debug(
+				'[YouTube ユーザー更新] 更新',
+				[
+					'platformUserId' => $platformUser->getPlatformUserId(),
+					'displayId' => $platformUser->getDisplayId(),
+				],
 			);
 		}
 	}

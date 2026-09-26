@@ -7,6 +7,7 @@ namespace App\Application\PlatformWebhookSubscription;
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
 use App\Infrastructure\Database\DatabaseDateTime;
+use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
 use App\Infrastructure\Platform\YouTube\YouTubeWebSubClient;
 use Psr\Log\LoggerInterface;
@@ -20,9 +21,15 @@ final class UpdateYouTubeWebhookSubscriptions
 		private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
 		private YouTubeWebhookConfig $youTubeWebSubConfig,
 		private YouTubeWebSubClient $youTubeWebSubClient,
-		private LoggerInterface $logger,
+		LoggerInterface $logger,
 	) {
+		$this->logger = new ContextLogger($logger, [
+			'platform' => 'youtube',
+			'operation' => 'webhook-subscription-update',
+		]);
 	}
+
+	private LoggerInterface $logger;
 
 	public function execute(): void
 	{
@@ -31,20 +38,45 @@ final class UpdateYouTubeWebhookSubscriptions
 		$currentDateTime = new DateTimeImmutable();
 		$subscriptionRequiredBefore = $currentDateTime->modify("+{$renewBeforeSeconds} seconds");
 		$platformUserIds = $this->platformWebhookSubscriptionRepository->findPlatformUserIdsBySubscriptionRequired(PlatformId::YouTube, $subscriptionRequiredBefore);
-		
-		$this->logger->info(DatabaseDateTime::format($currentDateTime));
+
+		if ($platformUserIds === []) {
+			$this->logger->debug(
+				'[WebSub 購読更新] 対象なし',
+				[
+					'subscriptionRequiredBefore' => DatabaseDateTime::format($subscriptionRequiredBefore),
+					'targetCount' => 0,
+				],
+			);
+
+			return;
+		}
+
+		$this->logger->info(
+			'[WebSub 購読更新] 開始',
+			[
+				'subscriptionRequiredBefore' => DatabaseDateTime::format($subscriptionRequiredBefore),
+				'targetCount' => count($platformUserIds),
+			],
+		);
 
 		foreach ($platformUserIds as $platformUserId) {
-			$this->logger->info("Subscribe " . $platformUserId);
-			
+			$this->logger->debug(
+				'[WebSub 購読更新] 対象',
+				[
+					'channelId' => $platformUserId,
+					'subscriptionRequiredBefore' => DatabaseDateTime::format($subscriptionRequiredBefore),
+				],
+			);
+
 			try {
 				$this->youTubeWebSubClient->subscribe($platformUserId);
 			} catch (Throwable $e) {
 				$this->logger->error(
-					sprintf(
-						'Failed to YouTube Websub Subscribe: message=%s',
-						$e->getMessage(),
-					),
+					'[WebSub 購読更新] 失敗',
+					[
+						'channelId' => $platformUserId,
+						'exception' => $e,
+					],
 				);
 			}
 		}

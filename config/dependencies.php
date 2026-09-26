@@ -8,10 +8,8 @@ use function DI\factory;
 use App\Http\Router;
 use Psr\Container\ContainerInterface;
 use App\Infrastructure\Database\Connection;
-
-use Monolog\Handler\StreamHandler;
-use Monolog\Level;
-use Monolog\Logger;
+use App\Infrastructure\Lock\JobLock;
+use App\Infrastructure\Logging\LoggerFactory;
 use Psr\Log\LoggerInterface;
 
 //==========================================
@@ -41,7 +39,6 @@ use App\Infrastructure\Persistence\PlatformWebhookSubscriptionRepository;
 
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Infrastructure\Persistence\PlatformVideoUpdateTargetRepository;
-
 
 return [
 
@@ -79,32 +76,25 @@ return [
 	// Loggerを作成するためのファクトリー
 
 	LoggerInterface::class => factory(
-		static function (): LoggerInterface {
-			$logger = new Logger('live-stream-db');
-
-			$logger->pushHandler(
-				new StreamHandler(
-					'php://stderr',
-					Level::Debug,
-				)
-			);
-
-			return $logger;
-		},
+		static fn (): LoggerInterface
+			=> (new LoggerFactory())->create(),
 	),
 
 	//==========================================
 	// APIクライアントをDIするためのバインド処理
 
 	YouTubeDataApiClient::class => factory(
-		static function (): YouTubeDataApiClient {
+		static function (LoggerInterface $logger): YouTubeDataApiClient {
 			$apiKey = getenv('YOUTUBE_DATA_API_KEY');
 
 			if ($apiKey === false || $apiKey === '') {
 				throw new \RuntimeException('Environment variable is not set: YOUTUBE_DATA_API_KEY');
 			}
 
-			return new YouTubeDataApiClient(apiKey: $apiKey);
+			return new YouTubeDataApiClient(
+				apiKey: $apiKey,
+				logger: $logger,
+			);
 		},
 	),
 
@@ -147,6 +137,10 @@ return [
 
 	YouTubeWebSubClient::class => autowire(
 		YouTubeWebSubClient::class,
+	),
+
+	JobLock::class => autowire(
+		JobLock::class,
 	),
 
 	//==========================================
