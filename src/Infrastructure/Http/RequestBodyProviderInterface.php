@@ -6,5 +6,5 @@ namespace App\Infrastructure\Http;
 
 interface RequestBodyProviderInterface
 {
-	public function getBody(): string|false;
+    public function getBody(): string|false;
 }

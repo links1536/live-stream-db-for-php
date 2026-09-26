@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<ruleset name="LiveStreamDb">
+	<description>LiveStreamDbのPHPコーディング規約</description>
+
+	<arg name="warning-severity" value="0"/>
+
+	<rule ref="PSR12"/>
+
+	<file>src</file>
+	<file>tests</file>
+</ruleset>

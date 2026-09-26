@@ -9,40 +9,40 @@ use DateTimeImmutable;
 
 interface PlatformVideoRepositoryInterface
 {
-	public function find(
-		PlatformId $platformId,
-		string $videoId,
-	): ?PlatformVideo;
+    public function find(
+        PlatformId $platformId,
+        string $videoId,
+    ): ?PlatformVideo;
 
-	/**
-	 * @return string[]
-	 */
-	public function findIdsByPlatformId(PlatformId $platformId): array;
+    /**
+     * @return string[]
+     */
+    public function findIdsByPlatformId(PlatformId $platformId): array;
 
-	/**
-	 * @return PlatformVideo[]
-	 */
-	public function findAllByPlatformUserId(
-		PlatformId $platformId,
-		string $platformUserId
-	): array;
+    /**
+     * @return PlatformVideo[]
+     */
+    public function findAllByPlatformUserId(
+        PlatformId $platformId,
+        string $platformUserId
+    ): array;
 
-	/**
-	 * @return PlatformVideo[]
-	 */
-	public function findAll(): array;
+    /**
+     * @return PlatformVideo[]
+     */
+    public function findAll(): array;
 
-	public function save(PlatformVideo $video): void;
+    public function save(PlatformVideo $video): void;
 
-	/**
-	 * @param PlatformVideo[] $videos,
-	 */
-	public function saveAll(array $videos): void;
+    /**
+     * @param PlatformVideo[] $videos,
+     */
+    public function saveAll(array $videos): void;
 
-	public function delete(PlatformVideo $video): void;
+    public function delete(PlatformVideo $video): void;
 
-	public function deleteExpired(
-		DateTimeImmutable $videoExpiredBefore,
-		DateTimeImmutable $liveExpiredBefore,
-	): int;
+    public function deleteExpired(
+        DateTimeImmutable $videoExpiredBefore,
+        DateTimeImmutable $liveExpiredBefore,
+    ): int;
 }

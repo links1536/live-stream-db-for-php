@@ -9,32 +9,32 @@ use DateTimeImmutable;
 
 interface PlatformWebhookSubscriptionRepositoryInterface
 {
-	public function find(
-		PlatformId $platformId,
-		string $platformUserId,
-	): ?PlatformWebhookSubscription;
+    public function find(
+        PlatformId $platformId,
+        string $platformUserId,
+    ): ?PlatformWebhookSubscription;
 
-	/**
-	 * @return PlatformWebhookSubscription[]
-	 */
-	public function findAllByPlatformId(PlatformId $platformId): array;
-	
-	/**
-	 * @return PlatformWebhookSubscription[]
-	 */
-	public function findAllByExpired(PlatformId $platformId, DateTimeImmutable $datetime): array;
+    /**
+     * @return PlatformWebhookSubscription[]
+     */
+    public function findAllByPlatformId(PlatformId $platformId): array;
 
-	/**
-	 * @return string[]
-	 */
-	public function findPlatformUserIdsBySubscriptionRequired(PlatformId $platformId, DateTimeImmutable $datetime): array;
+    /**
+     * @return PlatformWebhookSubscription[]
+     */
+    public function findAllByExpired(PlatformId $platformId, DateTimeImmutable $datetime): array;
 
-	/**
-	 * @return PlatformWebhookSubscription[]
-	 */
-	public function findAll(): array;
+    /**
+     * @return string[]
+     */
+    public function findPlatformUserIdsBySubscriptionRequired(PlatformId $platformId, DateTimeImmutable $datetime): array;
 
-	public function save(PlatformWebhookSubscription $subscription): void;
+    /**
+     * @return PlatformWebhookSubscription[]
+     */
+    public function findAll(): array;
 
-	public function delete(PlatformWebhookSubscription $subscription): void;
+    public function save(PlatformWebhookSubscription $subscription): void;
+
+    public function delete(PlatformWebhookSubscription $subscription): void;
 }

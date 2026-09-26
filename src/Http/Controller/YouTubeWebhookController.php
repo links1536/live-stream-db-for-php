@@ -10,19 +10,19 @@ use App\Http\Response;
 
 final class YouTubeWebhookController
 {
-	public function __construct(
-		private VerifyYouTubeWebhookSubscription $verifyWebhookSubscription,
-		private ReceiveYouTubeWebhook $receiveYouTubeWebhook,
-	) {
-	}
+    public function __construct(
+        private VerifyYouTubeWebhookSubscription $verifyWebhookSubscription,
+        private ReceiveYouTubeWebhook $receiveYouTubeWebhook,
+    ) {
+    }
 
-	public function verify(): Response
-	{
-		return $this->verifyWebhookSubscription->execute();
-	}
+    public function verify(): Response
+    {
+        return $this->verifyWebhookSubscription->execute();
+    }
 
-	public function receive(): Response
-	{
-		return $this->receiveYouTubeWebhook->execute();
-	}
+    public function receive(): Response
+    {
+        return $this->receiveYouTubeWebhook->execute();
+    }
 }

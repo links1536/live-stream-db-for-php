@@ -6,5 +6,5 @@ namespace App\Infrastructure\Platform\YouTube;
 
 interface YouTubeWebSubClientInterface
 {
-	public function subscribe(string $channelId): void;
+    public function subscribe(string $channelId): void;
 }

@@ -18,148 +18,152 @@ use Psr\Log\LoggerInterface;
 // App\Application\PlatformWebhookSubscription\VerifyYouTubeWebhookSubscription
 final class VerifyYouTubeWebhookSubscription
 {
-	public function __construct(
-		private YouTubeWebhookConfig $webhookConfig,
-		private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
-		LoggerInterface $logger,
-	) {
-		$this->logger = new ContextLogger($logger, [
-			'platform' => 'youtube',
-			'operation' => 'webhook-verify',
-		]);
-	}
+    public function __construct(
+        private YouTubeWebhookConfig $webhookConfig,
+        private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
+        LoggerInterface $logger,
+    ) {
+        $this->logger = new ContextLogger($logger, [
+           'platform' => 'youtube',
+           'operation' => 'webhook-verify',
+        ]);
+    }
 
-	private LoggerInterface $logger;
+    private LoggerInterface $logger;
+    /**
+     * @return Response
+     */
+    public function execute(): Response
+    {
+        // ==============================
+        // 1. パラメーターチェック
+        // ==============================
 
-	/**
-	 * @return Response
-	 */
-	public function execute(): Response
-	{
-		// ==============================
-		// 1. パラメーターチェック
-		// ==============================
+        $mode = $_GET['hub_mode'] ?? null;
+        $topic = $_GET['hub_topic'] ?? null;
+        $challenge = $_GET['hub_challenge'] ?? null;
+        $leaseSeconds = $_GET['hub_lease_seconds'] ?? null;
 
-		$mode = $_GET['hub_mode'] ?? null;
-		$topic = $_GET['hub_topic'] ?? null;
-		$challenge = $_GET['hub_challenge'] ?? null;
-		$leaseSeconds = $_GET['hub_lease_seconds'] ?? null;
+        if (
+            !is_string($mode)
+            || !is_string($topic)
+            || !is_string($challenge)
+            || !is_string($leaseSeconds)
+        ) {
+            $this->logger->warning('WebSub検証リクエストのパラメータが不足しています');
+            return Response::text('', 400);
+        }
 
-		if (!is_string($mode)
-		 || !is_string($topic)
-		 || !is_string($challenge)
-		 || !is_string($leaseSeconds)
-		) {
-			$this->logger->warning('WebSub検証リクエストのパラメータが不足しています');
-			return Response::text('', 400);
-		}
+        if ($mode !== 'subscribe') {
+            $this->logger->warning(
+                'WebSub検証リクエストのmodeがsubscribeではありません',
+                [
+                    'mode' => $mode,
+                ]
+            );
 
-		if ($mode !== 'subscribe') {
-			$this->logger->warning(
-				'WebSub検証リクエストのmodeがsubscribeではありません',
-				[
-					'mode' => $mode,
-				]
-			);
+            return Response::text('', 404);
+        }
 
-			return Response::text('', 404);
-		}
+        if (
+            $leaseSeconds === ''
+            || !ctype_digit($leaseSeconds)
+            || (int)$leaseSeconds <= 0
+        ) {
+            $this->logger->warning(
+                'WebSub検証リクエストのlease_secondsが不正です',
+                [
+                    'leaseSeconds' => $leaseSeconds,
+                ]
+            );
 
-		if ($leaseSeconds === ''
-		 || !ctype_digit($leaseSeconds)
-		 || (int)$leaseSeconds <= 0
-		) {
-			$this->logger->warning(
-				'WebSub検証リクエストのlease_secondsが不正です',
-				[
-					'leaseSeconds' => $leaseSeconds,
-				]
-			);
+            return Response::text('', 400);
+        }
 
-			return Response::text('', 400);
-		}
+        // ==============================
+        // 2. VerifyToken検証
+        // ==============================
 
-		// ==============================
-		// 2. VerifyToken検証
-		// ==============================
+        $verifyToken = $this->webhookConfig->getVerifyToken();
+        $requestVerifyToken = $_GET['hub_verify_token'] ?? null;
 
-		$verifyToken = $this->webhookConfig->getVerifyToken();
-		$requestVerifyToken = $_GET['hub_verify_token'] ?? null;
+        $hasConfigToken = $verifyToken !== null;
+        $hasRequestToken = $requestVerifyToken !== null;
 
-		$hasConfigToken = $verifyToken !== null;
-		$hasRequestToken = $requestVerifyToken !== null;
+        // トークンの設定状況が食い違うか、トークンの中身が違うなら一致しないと判断する
+        if (
+            ($hasConfigToken !== $hasRequestToken)
+            || ($hasConfigToken && (!is_string($requestVerifyToken) || !hash_equals($verifyToken, $requestVerifyToken)))
+        ) {
+            $this->logger->warning('VerifyTokenの設定が一致しません');
+            return Response::text('', 403);
+        }
 
-		// トークンの設定状況が食い違うか、トークンの中身が違うなら一致しないと判断する
-		if (($hasConfigToken !== $hasRequestToken)
-		 || ($hasConfigToken && (!is_string($requestVerifyToken) || !hash_equals($verifyToken, $requestVerifyToken)))) {
-			$this->logger->warning('VerifyTokenの設定が一致しません');
-			return Response::text('', 403);
-		}
+        // ==============================
+        // 3. 対象チャンネル特定
+        // ==============================
 
-		// ==============================
-		// 3. 対象チャンネル特定
-		// ==============================
+        // hub.topicからchannel_idを抽出
+        $topicParts = parse_url($topic);
 
-		// hub.topicからchannel_idを抽出
-		$topicParts = parse_url($topic);
+        if (
+            ($topicParts === false)
+            || ($topicParts['scheme'] ?? null) !== 'https'
+            || ($topicParts['host'] ?? null) !== 'www.youtube.com'
+            || ($topicParts['path'] ?? null) !== '/feeds/videos.xml'
+        ) {
+            $this->logger->warning(
+                'WebSub検証リクエストのtopicが不正です',
+                [
+                    'topic' => $topic,
+                ]
+            );
 
-		if (($topicParts === false)
-		 || ($topicParts['scheme'] ?? null) !== 'https'
-		 || ($topicParts['host'] ?? null) !== 'www.youtube.com'
-		 || ($topicParts['path'] ?? null) !== '/feeds/videos.xml'
-		) {
-			$this->logger->warning(
-				'WebSub検証リクエストのtopicが不正です',
-				[
-					'topic' => $topic,
-				]
-			);
+            return Response::text('', 404);
+        }
 
-			return Response::text('', 404);
-		}
+        $topicQuery = [];
+        parse_str($topicParts['query'] ?? '', $topicQuery);
 
-		$topicQuery = [];
-		parse_str($topicParts['query'] ?? '', $topicQuery);
+        $channelId = $topicQuery['channel_id'] ?? null;
 
-		$channelId = $topicQuery['channel_id'] ?? null;
+        if (!is_string($channelId) || $channelId === '') {
+            $this->logger->warning(
+                'WebSub検証リクエストのtopicにchannel_idが存在しません',
+                [
+                    'topic' => $topic,
+                ]
+            );
 
-		if (!is_string($channelId) || $channelId === '') {
-			$this->logger->warning(
-				'WebSub検証リクエストのtopicにchannel_idが存在しません',
-				[
-					'topic' => $topic,
-				]
-			);
+            return Response::text('', 404);
+        }
 
-			return Response::text('', 404);
-		}
+        // ==============================
+        // 4. 購読期限保存
+        // ==============================
 
-		// ==============================
-		// 4. 購読期限保存
-		// ==============================
+        // 現在時刻 + リース時間
+        $expiresAt = new DateTimeImmutable(
+            '+' . (int)$leaseSeconds . ' seconds',
+            new DateTimeZone('UTC'),
+        );
 
-		// 現在時刻 + リース時間
-		$expiresAt = new DateTimeImmutable(
-			'+' . (int)$leaseSeconds . ' seconds',
-			new DateTimeZone('UTC'),
-		);
+        $this->platformWebhookSubscriptionRepository->save(
+            new PlatformWebhookSubscription(
+                platformId: PlatformId::YouTube,
+                platformUserId: $channelId,
+                expiresAt: $expiresAt,
+            )
+        );
 
-		$this->platformWebhookSubscriptionRepository->save(
-			new PlatformWebhookSubscription(
-				platformId: PlatformId::YouTube,
-				platformUserId: $channelId,
-				expiresAt: $expiresAt,
-			)
-		);
+        $this->logger->info(
+            'YouTube WebSubの購読を確認しました',
+            [
+                'channelId' => $channelId,
+                'expiresAt' => DatabaseDateTime::format($expiresAt),
+            ]
+        );
 
-		$this->logger->info(
-			'YouTube WebSubの購読を確認しました',
-			[
-				'channelId' => $channelId,
-				'expiresAt' => DatabaseDateTime::format($expiresAt),
-			]
-		);
-
-		return Response::text($challenge);
-	}
+        return Response::text($challenge);
+    }
 }

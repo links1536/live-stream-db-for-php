@@ -12,126 +12,124 @@ use RuntimeException;
 
 final class JobLock
 {
-	private ?string $lockName = null;
+    private ?string $lockName = null;
 
-	public function __construct(
-		private Connection $connection,
-		LoggerInterface $logger,
-	) {
-		$this->logger = new ContextLogger($logger, [
-			'operation' => 'database-lock',
-		]);
-	}
+    public function __construct(
+        private Connection $connection,
+        LoggerInterface $logger,
+    ) {
+        $this->logger = new ContextLogger($logger, [
+           'operation' => 'database-lock',
+        ]);
+    }
 
-	private LoggerInterface $logger;
+    private LoggerInterface $logger;
+    public function acquire(string $lockName): bool
+    {
+        if ($this->lockName !== null) {
+            throw new RuntimeException(
+                'This JobLock instance already holds a lock',
+            );
+        }
 
-	public function acquire(string $lockName): bool
-	{
-		if ($this->lockName !== null) {
-			throw new RuntimeException(
-				'This JobLock instance already holds a lock',
-			);
-		}
+        $pdo = $this->connection->getConnection();
 
-		$pdo = $this->connection->getConnection();
+        // ロックを取得する
+        $stmt = $pdo->prepare(
+            'SELECT GET_LOCK(:lockName, 0)',
+        );
 
-		// ロックを取得する
-		$stmt = $pdo->prepare(
-			'SELECT GET_LOCK(:lockName, 0)',
-		);
+        $stmt->execute([
+            'lockName' => $lockName,
+        ]);
 
-		$stmt->execute([
-			'lockName' => $lockName,
-		]);
+        /*
+            1 = ロック成功
+            0 = タイムアウト
+            null = エラー
+        */
+        $result = $stmt->fetchColumn();
 
-		/*
-			1 = ロック成功
-			0 = タイムアウト
-			null = エラー
-		*/
-		$result = $stmt->fetchColumn();
+        if ($result === false || $result === null) {
+            $this->logger->error(
+                'ロック取得に失敗',
+                [
+                  'lockName' => $this->lockName,
+                ],
+            );
+            throw new RuntimeException(
+                "Failed to acquire job lock: {$lockName}",
+            );
+        }
 
-		if ($result === false || $result === null) {
-			$this->logger->error(
-				'ロック取得に失敗',
-				[
-					'lockName' => $this->lockName,
-				],
-			);
-			throw new RuntimeException(
-				"Failed to acquire job lock: {$lockName}",
-			);
-		}
+        if ((int)$result !== 1) {
+            $this->logger->error(
+                'ロック取得に失敗',
+                [
+                  'lockName' => $this->lockName,
+                ],
+            );
+            return false;
+        }
 
-		if ((int)$result !== 1) {
-			$this->logger->error(
-				'ロック取得に失敗',
-				[
-					'lockName' => $this->lockName,
-				],
-			);
-			return false;
-		}
+        // 取得したロックの名前を覚える
+        $this->lockName = $lockName;
 
-		// 取得したロックの名前を覚える
-		$this->lockName = $lockName;
+        $this->logger->debug(
+            'ロックを取得',
+            [
+              'lockName' => $this->lockName,
+            ],
+        );
+        return true;
+    }
 
-		$this->logger->debug(
-			'ロックを取得',
-			[
-				'lockName' => $this->lockName,
-			],
-		);
+    public function release(): void
+    {
+        if ($this->lockName === null) {
+            return;
+        }
 
-		return true;
-	}
+        $lockName = $this->lockName;
 
-	public function release(): void
-	{
-		if ($this->lockName === null) {
-			return;
-		}
+        $pdo = $this->connection->getConnection();
+        $stmt = $pdo->prepare(
+            'SELECT RELEASE_LOCK(:lockName)',
+        );
 
-		$lockName = $this->lockName;
+        $stmt->execute([
+            'lockName' => $lockName,
+        ]);
 
-		$pdo = $this->connection->getConnection();
-		$stmt = $pdo->prepare(
-			'SELECT RELEASE_LOCK(:lockName)',
-		);
+        $result = $stmt->fetchColumn();
 
-		$stmt->execute([
-			'lockName' => $lockName,
-		]);
+        if ($result === false || $result === null) {
+            $this->logger->error(
+                'ロック解放に失敗',
+                [
+                  'lockName' => $this->lockName,
+                ],
+            );
+            throw new RuntimeException("Failed to release job lock: {$lockName}");
+        }
 
-		$result = $stmt->fetchColumn();
+        if ((int)$result !== 1) {
+            $this->logger->error(
+                'ロック解放に失敗',
+                [
+                  'lockName' => $this->lockName,
+                ],
+            );
+            throw new RuntimeException("Job lock was not held by this connection: {$lockName}");
+        }
 
-		if ($result === false || $result === null) {
-			$this->logger->error(
-				'ロック解放に失敗',
-				[
-					'lockName' => $this->lockName,
-				],
-			);
-			throw new RuntimeException("Failed to release job lock: {$lockName}");
-		}
+        $this->logger->debug(
+            'ロックを解放',
+            [
+              'lockName' => $this->lockName,
+            ],
+        );
 
-		if ((int)$result !== 1) {
-			$this->logger->error(
-				'ロック解放に失敗',
-				[
-					'lockName' => $this->lockName,
-				],
-			);
-			throw new RuntimeException("Job lock was not held by this connection: {$lockName}");
-		}
-
-		$this->logger->debug(
-			'ロックを解放',
-			[
-				'lockName' => $this->lockName,
-			],
-		);
-		
-		$this->lockName = null;
-	}
+        $this->lockName = null;
+    }
 }

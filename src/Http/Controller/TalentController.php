@@ -9,17 +9,17 @@ use App\Http\Response;
 
 final class TalentController
 {
-	public function __construct(
-		private GetTalents $getTalents,
-	) {
-	}
+    public function __construct(
+        private GetTalents $getTalents,
+    ) {
+    }
 
-	public function index(): Response
-	{
-		$talents = $this->getTalents->execute();
+    public function index(): Response
+    {
+        $talents = $this->getTalents->execute();
 
-		return Response::json([
-			"talents" => $talents,
-		]);
-	}
+        return Response::json([
+            "talents" => $talents,
+        ]);
+    }
 }

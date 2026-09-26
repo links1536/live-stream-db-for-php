@@ -14,59 +14,59 @@ use RuntimeException;
 
 final class YouTubeWebSubClientTest extends TestCase
 {
-	public function testSubscribesWithConfiguredVerificationValues(): void
-	{
-		$httpClient = $this->createMock(HttpClientInterface::class);
-		$httpClient->expects(self::once())
-			->method('post')
-			->willReturnCallback(static function (string $url, string $body, array $headers): HttpResponse {
-				parse_str($body, $parameters);
+    public function testSubscribesWithConfiguredVerificationValues(): void
+    {
+        $httpClient = $this->createMock(HttpClientInterface::class);
+        $httpClient->expects(self::once())
+            ->method('post')
+            ->willReturnCallback(static function (string $url, string $body, array $headers): HttpResponse {
+                parse_str($body, $parameters);
 
-				self::assertSame('http://host.docker.internal:8081/subscribe', $url);
-				self::assertSame('https://example.com/webhook', $parameters['hub_callback']);
-				self::assertSame('subscribe', $parameters['hub_mode']);
-				self::assertSame('https://www.youtube.com/feeds/videos.xml?channel_id=channel-1', $parameters['hub_topic']);
-				self::assertSame('verify-token', $parameters['hub_verify_token']);
-				self::assertSame('secret', $parameters['hub_secret']);
-				self::assertSame([
-					'Content-Type: application/x-www-form-urlencoded',
-					'Accept: */*',
-				], $headers);
+                self::assertSame('http://host.docker.internal:8081/subscribe', $url);
+                self::assertSame('https://example.com/webhook', $parameters['hub_callback']);
+                self::assertSame('subscribe', $parameters['hub_mode']);
+                self::assertSame('https://www.youtube.com/feeds/videos.xml?channel_id=channel-1', $parameters['hub_topic']);
+                self::assertSame('verify-token', $parameters['hub_verify_token']);
+                self::assertSame('secret', $parameters['hub_secret']);
+                self::assertSame([
+                    'Content-Type: application/x-www-form-urlencoded',
+                    'Accept: */*',
+                ], $headers);
 
-				return new HttpResponse(202, 'accepted');
-			});
+                return new HttpResponse(202, 'accepted');
+            });
 
-		$this->createClient($httpClient)->subscribe('channel-1');
-	}
+        $this->createClient($httpClient)->subscribe('channel-1');
+    }
 
-	public function testRejectsNonSuccessResponse(): void
-	{
-		$httpClient = $this->createMock(HttpClientInterface::class);
-		$httpClient->method('post')->willReturn(new HttpResponse(500, 'hub error'));
+    public function testRejectsNonSuccessResponse(): void
+    {
+        $httpClient = $this->createMock(HttpClientInterface::class);
+        $httpClient->method('post')->willReturn(new HttpResponse(500, 'hub error'));
 
-		$this->expectException(RuntimeException::class);
-		$this->expectExceptionMessage('HTTP 500: hub error');
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('HTTP 500: hub error');
 
-		$this->createClient($httpClient)->subscribe('channel-1');
-	}
+        $this->createClient($httpClient)->subscribe('channel-1');
+    }
 
-	public function testRejectsTransportFailure(): void
-	{
-		$httpClient = $this->createMock(HttpClientInterface::class);
-		$httpClient->method('post')->willThrowException(new RuntimeException('connection timed out'));
+    public function testRejectsTransportFailure(): void
+    {
+        $httpClient = $this->createMock(HttpClientInterface::class);
+        $httpClient->method('post')->willThrowException(new RuntimeException('connection timed out'));
 
-		$this->expectException(RuntimeException::class);
-		$this->expectExceptionMessage('connection timed out');
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('connection timed out');
 
-		$this->createClient($httpClient)->subscribe('channel-1');
-	}
+        $this->createClient($httpClient)->subscribe('channel-1');
+    }
 
-	private function createClient(HttpClientInterface $httpClient): YouTubeWebSubClient
-	{
-		return new YouTubeWebSubClient(
-			new YouTubeWebhookConfig('https://example.com/webhook', 86_400, 3_600, 'verify-token', 'secret'),
-			$httpClient,
-			new NullLogger(),
-		);
-	}
+    private function createClient(HttpClientInterface $httpClient): YouTubeWebSubClient
+    {
+        return new YouTubeWebSubClient(
+            new YouTubeWebhookConfig('https://example.com/webhook', 86_400, 3_600, 'verify-token', 'secret'),
+            $httpClient,
+            new NullLogger(),
+        );
+    }
 }

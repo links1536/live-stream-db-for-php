@@ -8,31 +8,31 @@ use App\Domain\Platform\PlatformId;
 
 interface TalentRepositoryInterface
 {
-	public function find(string $id): ?Talent;
+    public function find(string $id): ?Talent;
 
-	/**
-	 * @return Talent[]
-	 */
-	public function findAllByAgencyId(string $agencyId): array;
+    /**
+     * @return Talent[]
+     */
+    public function findAllByAgencyId(string $agencyId): array;
 
-	/**
-	 * @return TalentPlatformDisplayId[]
-	 */
-	public function findAllPlatformDisplayIdsByTalentId(string $talentId): array;
+    /**
+     * @return TalentPlatformDisplayId[]
+     */
+    public function findAllPlatformDisplayIdsByTalentId(string $talentId): array;
 
-	/**
-	 * @param string[] $talentIds,
-	 * @return array<string, TalentPlatformDisplayId[]>
-	 */
-	public function findAllPlatformDisplayIdsByTalentIds(array $talentIds): array;
+    /**
+     * @param string[] $talentIds,
+     * @return array<string, TalentPlatformDisplayId[]>
+     */
+    public function findAllPlatformDisplayIdsByTalentIds(array $talentIds): array;
 
-	/**
-	 * @return TalentPlatformDisplayId[]
-	 */
-	public function findAllPlatformDisplayIdsByPlatformId(PlatformId $platformId): array;
+    /**
+     * @return TalentPlatformDisplayId[]
+     */
+    public function findAllPlatformDisplayIdsByPlatformId(PlatformId $platformId): array;
 
-	/**
-	 * @return Talent[]
-	 */
-	public function findAll(): array;
+    /**
+     * @return Talent[]
+     */
+    public function findAll(): array;
 }

@@ -14,18 +14,17 @@ use PDO;
 
 final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubscriptionRepositoryInterface
 {
-	public function __construct(private Connection $connection)
-	{
-	}
+    public function __construct(private Connection $connection)
+    {
+    }
 
-	public function find(
-		PlatformId $platformId,
-		string $platformUserId,
-	): ?PlatformWebhookSubscription
-	{
-		$pdo = $this->connection->getConnection();
-		$stmt = $pdo->prepare(
-			'SELECT 
+    public function find(
+        PlatformId $platformId,
+        string $platformUserId,
+    ): ?PlatformWebhookSubscription {
+        $pdo = $this->connection->getConnection();
+        $stmt = $pdo->prepare(
+            'SELECT
 				platform_id,
 				platform_user_id,
 				lease_expires_at
@@ -33,92 +32,92 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
 			WHERE platform_id = :platform_id
 				AND platform_user_id = :platform_user_id
 			LIMIT 1'
-		);
+        );
 
-		// 値をバインド
-		$stmt->execute([
-			'platform_id' => $platformId->value,
-			'platform_user_id' => $platformUserId,
-		]);
+        // 値をバインド
+        $stmt->execute([
+            'platform_id' => $platformId->value,
+            'platform_user_id' => $platformUserId,
+        ]);
 
-		$row = $stmt->fetch(PDO::FETCH_ASSOC);
-		return $row === false
-			? null
-			: $this->mapToEntity($row);
-	}
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row === false
+            ? null
+            : $this->mapToEntity($row);
+    }
 
-	/**
-	 * @return PlatformWebhookSubscription[]
-	 */
-	public function findAllByPlatformId(PlatformId $platformId): array
-	{
-		$pdo = $this->connection->getConnection();
+    /**
+     * @return PlatformWebhookSubscription[]
+     */
+    public function findAllByPlatformId(PlatformId $platformId): array
+    {
+        $pdo = $this->connection->getConnection();
 
-		// タレント情報に紐付くプラットフォームごとの表示ID
-		$stmt = $pdo->prepare(
-			'SELECT
+        // タレント情報に紐付くプラットフォームごとの表示ID
+        $stmt = $pdo->prepare(
+            'SELECT
 				platform_id,
 				platform_user_id,
 				lease_expires_at
 			FROM platform_webhook_subscriptions
 			WHERE platform_id = :platform_id'
-		);
+        );
 
-		// 実際の値をバインドして実行
-		$stmt->execute([
-			'platform_id' => $platformId->value,
-		]);
+        // 実際の値をバインドして実行
+        $stmt->execute([
+            'platform_id' => $platformId->value,
+        ]);
 
-		// 結果を取得
-		$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-		return array_map(
-			fn (array $row): PlatformWebhookSubscription => $this->mapToEntity($row),
-			$rows,
-		);
-	}
+        // 結果を取得
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return array_map(
+            fn (array $row): PlatformWebhookSubscription => $this->mapToEntity($row),
+            $rows,
+        );
+    }
 
-	/**
-	 * @return PlatformWebhookSubscription[]
-	 */
-	public function findAllByExpired(PlatformId $platformId, DateTimeImmutable $datetime): array
-	{
-		$pdo = $this->connection->getConnection();
+    /**
+     * @return PlatformWebhookSubscription[]
+     */
+    public function findAllByExpired(PlatformId $platformId, DateTimeImmutable $datetime): array
+    {
+        $pdo = $this->connection->getConnection();
 
-		// タレント情報に紐付くプラットフォームごとの表示ID
-		$stmt = $pdo->prepare(
-			'SELECT
+        // タレント情報に紐付くプラットフォームごとの表示ID
+        $stmt = $pdo->prepare(
+            'SELECT
 				platform_id,
 				platform_user_id,
 				lease_expires_at
 			FROM platform_webhook_subscriptions
 			WHERE platform_id = :platform_id
 				AND lease_expires_at <= :datetime'
-		);
+        );
 
-		// 実際の値をバインドして実行
-		$stmt->execute([
-			'platform_id' => $platformId->value,
-			'datetime' =>DatabaseDateTime::format($datetime),
-		]);
+        // 実際の値をバインドして実行
+        $stmt->execute([
+            'platform_id' => $platformId->value,
+            'datetime' => DatabaseDateTime::format($datetime),
+        ]);
 
-		// 結果を取得
-		$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-		return array_map(
-			fn (array $row): PlatformWebhookSubscription => $this->mapToEntity($row),
-			$rows,
-		);
-	}
+        // 結果を取得
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return array_map(
+            fn (array $row): PlatformWebhookSubscription => $this->mapToEntity($row),
+            $rows,
+        );
+    }
 
-	/**
-	 * @return string[]
-	 */
-	public function findPlatformUserIdsBySubscriptionRequired(PlatformId $platformId, DateTimeImmutable $datetime): array
-	{
-		$pdo = $this->connection->getConnection();
+    /**
+     * @return string[]
+     */
+    public function findPlatformUserIdsBySubscriptionRequired(PlatformId $platformId, DateTimeImmutable $datetime): array
+    {
+        $pdo = $this->connection->getConnection();
 
-		// タレント情報に紐付くプラットフォームごとの表示ID
-		$stmt = $pdo->prepare(
-			'SELECT
+        // タレント情報に紐付くプラットフォームごとの表示ID
+        $stmt = $pdo->prepare(
+            'SELECT
 				users.platform_user_id
 			FROM platform_users AS users
 			LEFT JOIN platform_webhook_subscriptions AS subscription
@@ -130,55 +129,55 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
 					OR subscription.lease_expires_at <= :datetime
 				)
 			ORDER BY users.platform_user_id'
-		);
+        );
 
-		// 実際の値をバインドして実行
-		$stmt->execute([
-			'platform_id' => $platformId->value,
-			'datetime' =>DatabaseDateTime::format($datetime),
-		]);
+        // 実際の値をバインドして実行
+        $stmt->execute([
+            'platform_id' => $platformId->value,
+            'datetime' => DatabaseDateTime::format($datetime),
+        ]);
 
-		// 結果を取得
-		$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-		return array_map(
-			fn (array $row): string => (string)$row["platform_user_id"],
-			$rows,
-		);
-	}
+        // 結果を取得
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return array_map(
+            fn (array $row): string => (string)$row["platform_user_id"],
+            $rows,
+        );
+    }
 
-	/**
-	 * @return PlatformWebhookSubscription[]
-	 */
-	public function findAll(): array
-	{
-		$pdo = $this->connection->getConnection();
+    /**
+     * @return PlatformWebhookSubscription[]
+     */
+    public function findAll(): array
+    {
+        $pdo = $this->connection->getConnection();
 
-		// タレント情報に紐付くプラットフォームごとの表示ID
-		$stmt = $pdo->query(
-			'SELECT
+        // タレント情報に紐付くプラットフォームごとの表示ID
+        $stmt = $pdo->query(
+            'SELECT
 				platform_id,
 				platform_user_id,
 				lease_expires_at
 			FROM platform_webhook_subscriptions'
-		);
+        );
 
-		// 結果を取得
-		$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-		return array_map(
-			fn (array $row): PlatformWebhookSubscription => $this->mapToEntity($row),
-			$rows,
-		);
-	}
+        // 結果を取得
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return array_map(
+            fn (array $row): PlatformWebhookSubscription => $this->mapToEntity($row),
+            $rows,
+        );
+    }
 
-	public function save(PlatformWebhookSubscription $subscription): void
-	{
-		$pdo = $this->connection->getConnection();
+    public function save(PlatformWebhookSubscription $subscription): void
+    {
+        $pdo = $this->connection->getConnection();
 
-		// INSERT INTO は新規追加
-		// ON DUPLICATE KEY は主キーの競合
-		// 主キー競合時は UPDATE に切り替える
-		$stmt = $pdo->prepare(
-			'INSERT INTO platform_webhook_subscriptions (
+        // INSERT INTO は新規追加
+        // ON DUPLICATE KEY は主キーの競合
+        // 主キー競合時は UPDATE に切り替える
+        $stmt = $pdo->prepare(
+            'INSERT INTO platform_webhook_subscriptions (
 				platform_id,
 				platform_user_id,
 				lease_expires_at
@@ -191,44 +190,44 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
 				platform_id = VALUES(platform_id),
 				platform_user_id = VALUES(platform_user_id),
 				lease_expires_at = VALUES(lease_expires_at)'
-		);
+        );
 
-		$stmt->execute([
-			'platform_id' => $subscription->getPlatformId()->value,
-			'platform_user_id' => $subscription->getPlatformUserId(),
-			'lease_expires_at' => DatabaseDateTime::formatNullable($subscription->getExpiresAt()),
-		]);
-	}
+        $stmt->execute([
+            'platform_id' => $subscription->getPlatformId()->value,
+            'platform_user_id' => $subscription->getPlatformUserId(),
+            'lease_expires_at' => DatabaseDateTime::formatNullable($subscription->getExpiresAt()),
+        ]);
+    }
 
-	public function delete(PlatformWebhookSubscription $subscription): void
-	{
-		$pdo = $this->connection->getConnection();
+    public function delete(PlatformWebhookSubscription $subscription): void
+    {
+        $pdo = $this->connection->getConnection();
 
-		$stmt = $pdo->prepare(
-			'DELETE FROM platform_webhook_subscriptions
+        $stmt = $pdo->prepare(
+            'DELETE FROM platform_webhook_subscriptions
 			WHERE platform_id = :platform_id
 				AND platform_user_id = :platform_user_id'
-		);
+        );
 
-		$stmt->execute([
-			'platform_id' => $subscription->getPlatformId()->value,
-			'platform_user_id' => $subscription->getPlatformUserId(),
-		]);
-	}
+        $stmt->execute([
+            'platform_id' => $subscription->getPlatformId()->value,
+            'platform_user_id' => $subscription->getPlatformUserId(),
+        ]);
+    }
 
-	/**
-	 * @param array{
-	 *     platform_id : string,
-	 *     platform_user_id : string,
-	 *     lease_expires_at : string | null,
-	 * } $row
-	 */
-	private function mapToEntity(array $row): PlatformWebhookSubscription
-	{
-		return new PlatformWebhookSubscription(
-			platformId: PlatformId::from((int)$row['platform_id']),
-			platformUserId: (string)$row['platform_user_id'],
-			expiresAt: DatabaseDateTime::parseNullable($row['lease_expires_at']),
-		);
-	}
+    /**
+     * @param array{
+     *     platform_id : string,
+     *     platform_user_id : string,
+     *     lease_expires_at : string | null,
+     * } $row
+     */
+    private function mapToEntity(array $row): PlatformWebhookSubscription
+    {
+        return new PlatformWebhookSubscription(
+            platformId: PlatformId::from((int)$row['platform_id']),
+            platformUserId: (string)$row['platform_user_id'],
+            expiresAt: DatabaseDateTime::parseNullable($row['lease_expires_at']),
+        );
+    }
 }

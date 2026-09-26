@@ -8,27 +8,27 @@ use App\Domain\Platform\PlatformId;
 
 interface PlatformUserRepositoryInterface
 {
-	public function find(
-		PlatformId $platformId,
-		string $platformUserId,
-	): ?PlatformUser;
+    public function find(
+        PlatformId $platformId,
+        string $platformUserId,
+    ): ?PlatformUser;
 
-	/**
-	 * @return PlatformUser[]
-	 */
-	public function findAllByTalentId(string $talentId): array;
+    /**
+     * @return PlatformUser[]
+     */
+    public function findAllByTalentId(string $talentId): array;
 
-	/**
-	 * @return PlatformUser[]
-	 */
-	public function findAllByPlatformId(PlatformId $platformId): array;
+    /**
+     * @return PlatformUser[]
+     */
+    public function findAllByPlatformId(PlatformId $platformId): array;
 
-	/**
-	 * @return PlatformUser[]
-	 */
-	public function findAll(): array;
+    /**
+     * @return PlatformUser[]
+     */
+    public function findAll(): array;
 
-	public function save(PlatformUser $user): void;
+    public function save(PlatformUser $user): void;
 
-	public function delete(PlatformUser $user): void;
+    public function delete(PlatformUser $user): void;
 }

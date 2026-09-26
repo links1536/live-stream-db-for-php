@@ -9,25 +9,25 @@ use DateTimeImmutable;
 
 final class PlatformWebhookSubscription
 {
-	public function __construct(
-		private PlatformId $platformId,
-		private string $platformUserId,
-		private ?DateTimeImmutable $expiresAt,
-	) {
-	}
+    public function __construct(
+        private PlatformId $platformId,
+        private string $platformUserId,
+        private ?DateTimeImmutable $expiresAt,
+    ) {
+    }
 
-	public function getPlatformId(): PlatformId
-	{
-		return $this->platformId;
-	}
+    public function getPlatformId(): PlatformId
+    {
+        return $this->platformId;
+    }
 
-	public function getPlatformUserId(): string
-	{
-		return $this->platformUserId;
-	}
+    public function getPlatformUserId(): string
+    {
+        return $this->platformUserId;
+    }
 
-	public function getExpiresAt(): ?DateTimeImmutable
-	{
-		return $this->expiresAt;
-	}
+    public function getExpiresAt(): ?DateTimeImmutable
+    {
+        return $this->expiresAt;
+    }
 }

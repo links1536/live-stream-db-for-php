@@ -11,132 +11,130 @@ use RuntimeException;
 
 final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
 {
-	//private const string HUB_URL = 'https://pubsubhubbub.appspot.com/subscribe';
-	private const string HUB_URL = 'http://host.docker.internal:8081/subscribe';
+    //private const string HUB_URL = 'https://pubsubhubbub.appspot.com/subscribe';
+    private const string HUB_URL = 'http://host.docker.internal:8081/subscribe';
 
-	private const string TOPIC_URL = 'https://www.youtube.com/feeds/videos.xml';
+    private const string TOPIC_URL = 'https://www.youtube.com/feeds/videos.xml';
 
-	public function __construct(
-		private YouTubeWebhookConfig $config,
-		private HttpClientInterface $httpClient,
-		LoggerInterface $logger,
-	) {
-		$this->logger = new ContextLogger(
-			$logger,
-			[
-				'platform' => 'youtube',
-				'operation' => 'websub',
-			],
-		);
-	}
+    public function __construct(
+        private YouTubeWebhookConfig $config,
+        private HttpClientInterface $httpClient,
+        LoggerInterface $logger,
+    ) {
+        $this->logger = new ContextLogger(
+            $logger,
+            [
+              'platform' => 'youtube',
+               'operation' => 'websub',
+            ],
+        );
+    }
 
-	private LoggerInterface $logger;
+    private LoggerInterface $logger;
+    public function subscribe(
+        string $channelId,
+    ): void {
+        $startedAt = hrtime(true);
 
-	public function subscribe(
-		string $channelId,
-	): void {
-		$startedAt = hrtime(true);
+        $this->logger->debug(
+            '[WebSub] 購読開始',
+            [
+              'channelId' => $channelId,
+            ],
+        );
 
-		$this->logger->debug(
-			'[WebSub] 購読開始',
-			[
-				'channelId' => $channelId,
-			],
-		);
+        $topicUrl = self::TOPIC_URL . '?' . http_build_query([ 'channel_id' => $channelId, ], '', '&', PHP_QUERY_RFC3986);
+        $params = [
+            'hub.callback' => $this->config->getCallbackUrl(),
+            'hub.mode' => 'subscribe',
+            'hub.topic' => $topicUrl,
+            'hub.lease_seconds' => $this->config->getLeaseSeconds(),
+            "hub.verify" => "async",
+        ];
 
-		$topicUrl = self::TOPIC_URL . '?' . http_build_query([ 'channel_id' => $channelId, ], '', '&', PHP_QUERY_RFC3986);
+        $verifyToken = $this->config->getVerifyToken();
+        if ($verifyToken !== null && $verifyToken !== '') {
+            $params['hub.verify_token'] = $verifyToken;
+        }
 
-		$params = [
-			'hub.callback' => $this->config->getCallbackUrl(),
-			'hub.mode' => 'subscribe',
-			'hub.topic' => $topicUrl,
-			'hub.lease_seconds' => $this->config->getLeaseSeconds(),
-			"hub.verify" => "async",
-		];
+        $secret = $this->config->getSecret();
+        if ($secret !== null && $secret !== '') {
+            $params['hub.secret'] = $secret;
+        }
 
-		$verifyToken = $this->config->getVerifyToken();
-		if ($verifyToken !== null && $verifyToken !== '') {
-			$params['hub.verify_token'] = $verifyToken;
-		}
+        // 登録処理用クエリを作成
+        $requestBody = http_build_query($params, '', '&', PHP_QUERY_RFC3986);
 
-		$secret = $this->config->getSecret();
-		if ($secret !== null && $secret !== '') {
-			$params['hub.secret'] = $secret;
-		}
+        try {
+            $httpResponse = $this->httpClient->post(
+                self::HUB_URL,
+                $requestBody,
+                [
+                  'Content-Type: application/x-www-form-urlencoded',
+                 'Accept: */*',
+                ],
+            );
+        } catch (\Throwable $e) {
+                  $durationMs = (hrtime(true) - $startedAt) / 1_000_000;
 
-		// 登録処理用クエリを作成
-		$requestBody = http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+            $this->logger->warning(
+                '[WebSub] 購読に失敗',
+                [
+                  'channelId' => $channelId,
+                 'durationMs' => $durationMs,
+                   'errorMessage' => $e->getMessage(),
+                ],
+            );
 
-		try {
-			$httpResponse = $this->httpClient->post(
-				self::HUB_URL,
-				$requestBody,
-				[
-					'Content-Type: application/x-www-form-urlencoded',
-					'Accept: */*',
-				],
-			);
-		} catch (\Throwable $e) {
-			$durationMs = (hrtime(true) - $startedAt) / 1_000_000;
+            throw new RuntimeException(
+                sprintf(
+                    'YouTube WebSub subscription request failed: %s',
+                    $e->getMessage(),
+                ),
+                previous: $e,
+            );
+        }
 
-			$this->logger->warning(
-				'[WebSub] 購読に失敗',
-				[
-					'channelId' => $channelId,
-					'durationMs' => $durationMs,
-					'errorMessage' => $e->getMessage(),
-				],
-			);
+        $responseBody = $httpResponse->getBody();
+        $statusCode = $httpResponse->getStatusCode();
+        $durationMs = (hrtime(true) - $startedAt) / 1_000_000;
 
-			throw new RuntimeException(
-				sprintf(
-					'YouTube WebSub subscription request failed: %s',
-					$e->getMessage(),
-				),
-				previous: $e,
-			);
-		}
+        $this->logger->debug(
+            '[WebSub] 購読レスポンス受信',
+            [
+              'channelId' => $channelId,
+             'statusCode' => $statusCode,
+               'durationMs' => $durationMs,
+               'responseLength' => strlen($responseBody),
+            ],
+        );
 
-		$responseBody = $httpResponse->getBody();
-		$statusCode = $httpResponse->getStatusCode();
-		$durationMs = (hrtime(true) - $startedAt) / 1_000_000;
+        if ($statusCode < 200 || $statusCode >= 300) {
+            $this->logger->warning(
+                '[WebSub] エラーレスポンスを受信',
+                [
+                  'channelId' => $channelId,
+                 'statusCode' => $statusCode,
+                   'responseLength' => strlen($responseBody),
+                ],
+            );
 
-		$this->logger->debug(
-			'[WebSub] 購読レスポンス受信',
-			[
-				'channelId' => $channelId,
-				'statusCode' => $statusCode,
-				'durationMs' => $durationMs,
-				'responseLength' => strlen($responseBody),
-			],
-		);
+            throw new RuntimeException(
+                sprintf(
+                    'YouTube WebSub subscription request returned HTTP %d: %s',
+                    $statusCode,
+                    $responseBody,
+                ),
+            );
+        }
 
-		if ($statusCode < 200 || $statusCode >= 300) {
-			$this->logger->warning(
-				'[WebSub] エラーレスポンスを受信',
-				[
-					'channelId' => $channelId,
-					'statusCode' => $statusCode,
-					'responseLength' => strlen($responseBody),
-				],
-			);
-
-			throw new RuntimeException(
-				sprintf(
-					'YouTube WebSub subscription request returned HTTP %d: %s',
-					$statusCode,
-					$responseBody,
-				),
-			);
-		}
-
-		$this->logger->debug(
-			'[WebSub] 購読成功',
-			[
-				'channelId' => $channelId,
-				'statusCode' => $statusCode,
-				'durationMs' => $durationMs,
-			],
-		);
-	}
+        $this->logger->debug(
+            '[WebSub] 購読成功',
+            [
+              'channelId' => $channelId,
+             'statusCode' => $statusCode,
+               'durationMs' => $durationMs,
+            ],
+        );
+    }
 }

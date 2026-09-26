@@ -9,28 +9,28 @@ use App\Infrastructure\Lock\JobLock;
 
 final class UpdateYouTubePlatformUsersCommand
 {
-	// ジョブが使用するロック名
-	private const string LOCK_NAME = 'update_youtube_channel';
+    // ジョブが使用するロック名
+    private const string LOCK_NAME = 'update_youtube_channel';
 
-	public function __construct(
-		private JobLock $jobLock,
-		private RefreshYouTubePlatformUsers $refreshYouTubePlatformUsers,
-	) {
-	}
+    public function __construct(
+        private JobLock $jobLock,
+        private RefreshYouTubePlatformUsers $refreshYouTubePlatformUsers,
+    ) {
+    }
 
-	public function execute(): int
-	{
-		if (!$this->jobLock->acquire(self::LOCK_NAME)) {
-			return 0;
-		}
+    public function execute(): int
+    {
+        if (!$this->jobLock->acquire(self::LOCK_NAME)) {
+            return 0;
+        }
 
-		try {
-			// アプリケーション層の更新処理を呼び出す
-			$this->refreshYouTubePlatformUsers->execute();
+        try {
+            // アプリケーション層の更新処理を呼び出す
+            $this->refreshYouTubePlatformUsers->execute();
 
-			return 0;
-		} finally {
-			$this->jobLock->release();
-		}
-	}
+            return 0;
+        } finally {
+            $this->jobLock->release();
+        }
+    }
 }

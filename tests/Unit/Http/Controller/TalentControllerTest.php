@@ -15,31 +15,31 @@ use ReflectionProperty;
 
 final class TalentControllerTest extends TestCase
 {
-	public function testIndexWrapsTalentsInApiResponse(): void
-	{
-		$talentRepository = $this->createMock(TalentRepositoryInterface::class);
-		$agencyRepository = $this->createMock(AgencyRepositoryInterface::class);
-		$talentRepository->method('findAll')->willReturn([
-			new Talent('talent-a', '配信者A', null),
-		]);
-		$talentRepository->method('findAllPlatformDisplayIdsByTalentIds')->willReturn([]);
-		$agencyRepository->method('findIdsByTalentIds')->willReturn([]);
+    public function testIndexWrapsTalentsInApiResponse(): void
+    {
+        $talentRepository = $this->createMock(TalentRepositoryInterface::class);
+        $agencyRepository = $this->createMock(AgencyRepositoryInterface::class);
+        $talentRepository->method('findAll')->willReturn([
+            new Talent('talent-a', '配信者A', null),
+        ]);
+        $talentRepository->method('findAllPlatformDisplayIdsByTalentIds')->willReturn([]);
+        $agencyRepository->method('findIdsByTalentIds')->willReturn([]);
 
-		$controller = new TalentController(new GetTalents($talentRepository, $agencyRepository));
+        $controller = new TalentController(new GetTalents($talentRepository, $agencyRepository));
 
-		$response = $controller->index();
+        $response = $controller->index();
 
-		self::assertSame(200, $this->responseProperty($response, 'statusCode'));
-		self::assertSame(
-			'{"talents":[{"id":"talent-a","name":"配信者A","colorCode":null,"agencies":[],"platformDisplayIds":[]}]}',
-			$this->responseProperty($response, 'body'),
-		);
-	}
+        self::assertSame(200, $this->responseProperty($response, 'statusCode'));
+        self::assertSame(
+            '{"talents":[{"id":"talent-a","name":"配信者A","colorCode":null,"agencies":[],"platformDisplayIds":[]}]}',
+            $this->responseProperty($response, 'body'),
+        );
+    }
 
-	private function responseProperty(Response $response, string $property): mixed
-	{
-		$reflectionProperty = new ReflectionProperty($response, $property);
+    private function responseProperty(Response $response, string $property): mixed
+    {
+        $reflectionProperty = new ReflectionProperty($response, $property);
 
-		return $reflectionProperty->getValue($response);
-	}
+        return $reflectionProperty->getValue($response);
+    }
 }

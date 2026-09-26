@@ -12,22 +12,22 @@ use Psr\Log\LoggerInterface;
 
 final class LoggerFactory
 {
-	public function create(): LoggerInterface
-	{
-		$logger = new Logger('live-stream-db');
+    public function create(): LoggerInterface
+    {
+        $logger = new Logger('live-stream-db');
 
-		$logger->pushProcessor(
-			new TagProcessor([
-				'app:live-stream-db',
-			]),
-		);
-		$logger->pushHandler(
-			new StreamHandler(
-				'php://stderr',
-				Level::Debug,
-			),
-		);
+        $logger->pushProcessor(
+            new TagProcessor([
+                'app:live-stream-db',
+            ]),
+        );
+        $logger->pushHandler(
+            new StreamHandler(
+                'php://stderr',
+                Level::Debug,
+            ),
+        );
 
-		return $logger;
-	}
+        return $logger;
+    }
 }

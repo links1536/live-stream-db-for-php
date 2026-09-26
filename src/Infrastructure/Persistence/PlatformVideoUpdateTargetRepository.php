@@ -14,18 +14,17 @@ use PDO;
 
 final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTargetRepositoryInterface
 {
-	public function __construct(private Connection $connection)
-	{
-	}
+    public function __construct(private Connection $connection)
+    {
+    }
 
-	public function find(
-		PlatformId $platformId,
-		string $videoId,
-	): ?PlatformVideoUpdateTarget
-	{
-		$pdo = $this->connection->getConnection();
-		$stmt = $pdo->prepare(
-			'SELECT 
+    public function find(
+        PlatformId $platformId,
+        string $videoId,
+    ): ?PlatformVideoUpdateTarget {
+        $pdo = $this->connection->getConnection();
+        $stmt = $pdo->prepare(
+            'SELECT
 				platform_id,
 				video_id,
 				detected_at
@@ -33,57 +32,57 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
 			WHERE platform_id = :platform_id
 				AND video_id = :video_id
 			LIMIT 1'
-		);
+        );
 
-		// 値をバインド
-		$stmt->execute([
-			'platform_id' => $platformId->value,
-			'video_id' => $videoId,
-		]);
+        // 値をバインド
+        $stmt->execute([
+            'platform_id' => $platformId->value,
+            'video_id' => $videoId,
+        ]);
 
-		$row = $stmt->fetch(PDO::FETCH_ASSOC);
-		return $row === false
-			? null
-			: $this->mapToEntity($row);
-	}
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row === false
+            ? null
+            : $this->mapToEntity($row);
+    }
 
-	/**
-	 * @return string[]
-	 */
-	public function findIdsByPlatformId(PlatformId $platformId): array
-	{
-		$pdo = $this->connection->getConnection();
+    /**
+     * @return string[]
+     */
+    public function findIdsByPlatformId(PlatformId $platformId): array
+    {
+        $pdo = $this->connection->getConnection();
 
-		// タレント情報に紐付くプラットフォームごとの表示ID
-		$stmt = $pdo->prepare(
-			'SELECT
+        // タレント情報に紐付くプラットフォームごとの表示ID
+        $stmt = $pdo->prepare(
+            'SELECT
 				video_id
 			FROM platform_video_update_targets
 			WHERE platform_id = :platform_id'
-		);
+        );
 
-		// 実際の値をバインドして実行
-		$stmt->execute([
-			'platform_id' => $platformId->value,
-		]);
+        // 実際の値をバインドして実行
+        $stmt->execute([
+            'platform_id' => $platformId->value,
+        ]);
 
-		// 結果を取得
-		$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-		return array_map(
-			fn (array $row): string => (string)$row["video_id"],
-			$rows,
-		);
-	}
+        // 結果を取得
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return array_map(
+            fn (array $row): string => (string)$row["video_id"],
+            $rows,
+        );
+    }
 
-	public function save(PlatformVideoUpdateTarget $video): void
-	{
-		$pdo = $this->connection->getConnection();
+    public function save(PlatformVideoUpdateTarget $video): void
+    {
+        $pdo = $this->connection->getConnection();
 
-		// INSERT INTO は新規追加
-		// ON DUPLICATE KEY は主キーの競合
-		// 主キー競合時は UPDATE に切り替える
-		$stmt = $pdo->prepare(
-			'INSERT INTO platform_video_update_targets (
+        // INSERT INTO は新規追加
+        // ON DUPLICATE KEY は主キーの競合
+        // 主キー競合時は UPDATE に切り替える
+        $stmt = $pdo->prepare(
+            'INSERT INTO platform_video_update_targets (
 				platform_id,
 				video_id,
 				detected_at
@@ -96,147 +95,147 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
 				platform_id = VALUES(platform_id),
 				video_id = VALUES(video_id),
 				detected_at = VALUES(detected_at)'
-		);
+        );
 
-		$stmt->execute([
-			'platform_id' => $video->getPlatformId()->value,
-			'video_id' => $video->getVideoId(),
-			'detected_at' => DatabaseDateTime::format($video->getDetectedAt()),
-		]);
-	}
+        $stmt->execute([
+            'platform_id' => $video->getPlatformId()->value,
+            'video_id' => $video->getVideoId(),
+            'detected_at' => DatabaseDateTime::format($video->getDetectedAt()),
+        ]);
+    }
 
-	/**
-	 * @param PlatformVideoUpdateTarget[] $videos
-	 */
-	public function saveAll(array $videos): void
-	{
-		if ($videos === []) {
-			return;
-		}
+    /**
+     * @param PlatformVideoUpdateTarget[] $videos
+     */
+    public function saveAll(array $videos): void
+    {
+        if ($videos === []) {
+            return;
+        }
 
-		$pdo = $this->connection->getConnection();
+        $pdo = $this->connection->getConnection();
 
-		// カラムを3件ずつ登録するので、 (?, ?, ?) を繰り返す形でつくる
-		$placeholders = implode(', ', array_fill(0, count($videos), '(?, ?, ?)'));
+        // カラムを3件ずつ登録するので、 (?, ?, ?) を繰り返す形でつくる
+        $placeholders = implode(', ', array_fill(0, count($videos), '(?, ?, ?)'));
 
-		$stmt = $pdo->prepare(
-			sprintf(
-				'INSERT INTO platform_video_update_targets (
+        $stmt = $pdo->prepare(
+            sprintf(
+                'INSERT INTO platform_video_update_targets (
 					platform_id,
 					video_id,
 					detected_at
-				) 
+				)
 				VALUES %s AS new
 				ON DUPLICATE KEY UPDATE
 					detected_at = GREATEST(platform_video_update_targets.detected_at, new.detected_at)',
-				$placeholders
-			)
-		);
+                $placeholders
+            )
+        );
 
-		$params = [];
-		foreach ($videos as $video) {
-			$params[] =  $video->getPlatformId()->value;
-			$params[] =  $video->getVideoId();
-			$params[] =  DatabaseDateTime::format($video->getDetectedAt());
-		}
+        $params = [];
+        foreach ($videos as $video) {
+            $params[] =  $video->getPlatformId()->value;
+            $params[] =  $video->getVideoId();
+            $params[] =  DatabaseDateTime::format($video->getDetectedAt());
+        }
 
-		// 実際の値をバインドして実行
-		$stmt->execute($params);
-	}
+        // 実際の値をバインドして実行
+        $stmt->execute($params);
+    }
 
-	public function delete(PlatformVideoUpdateTarget $video): void
-	{
-		$pdo = $this->connection->getConnection();
+    public function delete(PlatformVideoUpdateTarget $video): void
+    {
+        $pdo = $this->connection->getConnection();
 
-		$stmt = $pdo->prepare(
-			'DELETE FROM platform_video_update_targets
+        $stmt = $pdo->prepare(
+            'DELETE FROM platform_video_update_targets
 			WHERE platform_id = :platform_id
 				AND video_id = :video_id'
-		);
+        );
 
-		$stmt->execute([
-			'platform_id' => $video->getPlatformId()->value,
-			'video_id' => $video->getVideoId(),
-		]);
-	}
+        $stmt->execute([
+            'platform_id' => $video->getPlatformId()->value,
+            'video_id' => $video->getVideoId(),
+        ]);
+    }
 
-	/**
-	 * @param PlatformVideoUpdateTarget[] $videos
-	 */
-	public function deleteAll(array $videos): void
-	{
-		if ($videos === []) {
-			return;
-		}
+    /**
+     * @param PlatformVideoUpdateTarget[] $videos
+     */
+    public function deleteAll(array $videos): void
+    {
+        if ($videos === []) {
+            return;
+        }
 
-		$pdo = $this->connection->getConnection();
+        $pdo = $this->connection->getConnection();
 
-		// カラムを2件ずつ扱うので、 (?, ?) を繰り返す形でつくる
-		$placeholders = implode(', ', array_fill(0, count($videos), '(?, ?)'));
+        // カラムを2件ずつ扱うので、 (?, ?) を繰り返す形でつくる
+        $placeholders = implode(', ', array_fill(0, count($videos), '(?, ?)'));
 
-		$stmt = $pdo->prepare(
-			sprintf(
-				'DELETE FROM platform_video_update_targets
+        $stmt = $pdo->prepare(
+            sprintf(
+                'DELETE FROM platform_video_update_targets
 				WHERE (platform_id, video_id) IN (%s)',
-				$placeholders
-			)
-		);
+                $placeholders
+            )
+        );
 
-		$params = [];
-		foreach ($videos as $video) {
-			$params[] =  $video->getPlatformId()->value;
-			$params[] =  $video->getVideoId();
-		}
+        $params = [];
+        foreach ($videos as $video) {
+            $params[] =  $video->getPlatformId()->value;
+            $params[] =  $video->getVideoId();
+        }
 
-		// 実際の値をバインドして実行
-		$stmt->execute($params);
-	}
+        // 実際の値をバインドして実行
+        $stmt->execute($params);
+    }
 
-	/**
-	 * @param PlatformId $platformId
-	 * @param string[] $videoIds
-	 */
-	public function deleteAllByPlatformIdAndVideoIds(PlatformId $platformId, array $videoIds): void
-	{
-		if ($videoIds === []) {
-			return;
-		}
-		
-		$pdo = $this->connection->getConnection();
+    /**
+     * @param PlatformId $platformId
+     * @param string[] $videoIds
+     */
+    public function deleteAllByPlatformIdAndVideoIds(PlatformId $platformId, array $videoIds): void
+    {
+        if ($videoIds === []) {
+            return;
+        }
 
-		$placeholders = substr(str_repeat(',?', count($videoIds)), 1);
-		$stmt = $pdo->prepare(
-			sprintf(
-				'DELETE FROM platform_video_update_targets
+        $pdo = $this->connection->getConnection();
+
+        $placeholders = substr(str_repeat(',?', count($videoIds)), 1);
+        $stmt = $pdo->prepare(
+            sprintf(
+                'DELETE FROM platform_video_update_targets
 				WHERE platform_id = ?
 					AND video_id IN (%s)',
-				$placeholders
-			)
-		);
+                $placeholders
+            )
+        );
 
-		$params = [];
-		$params[] =  $platformId->value;
-		foreach ($videoIds as $videoId) {
-			$params[] =  $videoId;
-		}
+        $params = [];
+        $params[] =  $platformId->value;
+        foreach ($videoIds as $videoId) {
+            $params[] =  $videoId;
+        }
 
-		// 実際の値をバインドして実行
-		$stmt->execute($params);
-	}
+        // 実際の値をバインドして実行
+        $stmt->execute($params);
+    }
 
-	/**
-	 * @param array{
-	 *     platform_id : string,
-	 *     video_id : string,
-	 *     detected_at : string,
-	 * } $row
-	 */
-	private function mapToEntity(array $row): PlatformVideoUpdateTarget
-	{
-		return new PlatformVideoUpdateTarget(
-			platformId: PlatformId::from((int)$row['platform_id']),
-			videoId: (string)$row['video_id'],
-			detectedAt: DatabaseDateTime::parse($row['detected_at']),
-		);
-	}
+    /**
+     * @param array{
+     *     platform_id : string,
+     *     video_id : string,
+     *     detected_at : string,
+     * } $row
+     */
+    private function mapToEntity(array $row): PlatformVideoUpdateTarget
+    {
+        return new PlatformVideoUpdateTarget(
+            platformId: PlatformId::from((int)$row['platform_id']),
+            videoId: (string)$row['video_id'],
+            detectedAt: DatabaseDateTime::parse($row['detected_at']),
+        );
+    }
 }

@@ -10,11 +10,11 @@ use PHPUnit\Framework\TestCase;
 
 final class LoggerFactoryTest extends TestCase
 {
-	public function testCreatesApplicationLogger(): void
-	{
-		$logger = (new LoggerFactory())->create();
+    public function testCreatesApplicationLogger(): void
+    {
+        $logger = (new LoggerFactory())->create();
 
-		self::assertInstanceOf(Logger::class, $logger);
-		self::assertSame('live-stream-db', $logger->getName());
-	}
+        self::assertInstanceOf(Logger::class, $logger);
+        self::assertSame('live-stream-db', $logger->getName());
+    }
 }
