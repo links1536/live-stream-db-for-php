@@ -8,7 +8,7 @@ use App\Infrastructure\Logging\ContextLogger;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-final class YouTubeWebSubClient
+final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
 {
 	//private const string HUB_URL = 'https://pubsubhubbub.appspot.com/subscribe';
 	private const string HUB_URL = 'http://host.docker.internal:8081/subscribe';

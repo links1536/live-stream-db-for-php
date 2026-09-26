@@ -16,8 +16,10 @@ use Psr\Log\LoggerInterface;
 // DI用のAPIクライアントインポート
 
 use App\Infrastructure\Platform\YouTube\YouTubeDataApiClient;
+use App\Infrastructure\Platform\YouTube\YouTubeDataApiClientInterface;
 use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
 use App\Infrastructure\Platform\YouTube\YouTubeWebSubClient;
+use App\Infrastructure\Platform\YouTube\YouTubeWebSubClientInterface;
 
 //==========================================
 // DI用のリポジトリインポート
@@ -83,7 +85,7 @@ return [
 	//==========================================
 	// APIクライアントをDIするためのバインド処理
 
-	YouTubeDataApiClient::class => factory(
+	YouTubeDataApiClientInterface::class => factory(
 		static function (LoggerInterface $logger): YouTubeDataApiClient {
 			$apiKey = getenv('YOUTUBE_DATA_API_KEY');
 
@@ -135,7 +137,7 @@ return [
 		},
 	),
 
-	YouTubeWebSubClient::class => autowire(
+	YouTubeWebSubClientInterface::class => autowire(
 		YouTubeWebSubClient::class,
 	),
 

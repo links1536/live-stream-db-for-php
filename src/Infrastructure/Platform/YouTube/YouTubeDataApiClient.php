@@ -11,7 +11,7 @@ use JsonException;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-final class YouTubeDataApiClient
+final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
 {
 	private const string BASE_URL = 'https://www.googleapis.com/youtube/v3';
 

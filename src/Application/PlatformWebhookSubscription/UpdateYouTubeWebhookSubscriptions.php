@@ -9,7 +9,7 @@ use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepository
 use App\Infrastructure\Database\DatabaseDateTime;
 use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
-use App\Infrastructure\Platform\YouTube\YouTubeWebSubClient;
+use App\Infrastructure\Platform\YouTube\YouTubeWebSubClientInterface;
 use Psr\Log\LoggerInterface;
 use DateTimeImmutable;
 use Throwable;
@@ -20,7 +20,7 @@ final class UpdateYouTubeWebhookSubscriptions
 	public function __construct(
 		private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
 		private YouTubeWebhookConfig $youTubeWebSubConfig,
-		private YouTubeWebSubClient $youTubeWebSubClient,
+		private YouTubeWebSubClientInterface $youTubeWebSubClient,
 		LoggerInterface $logger,
 	) {
 		$this->logger = new ContextLogger($logger, [

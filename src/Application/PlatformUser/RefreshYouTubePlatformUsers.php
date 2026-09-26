@@ -9,7 +9,7 @@ use App\Domain\PlatformUser\PlatformUser;
 use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
 use App\Domain\Talent\TalentPlatformDisplayId;
 use App\Domain\Talent\TalentRepositoryInterface;
-use App\Infrastructure\Platform\YouTube\YouTubeDataApiClient;
+use App\Infrastructure\Platform\YouTube\YouTubeDataApiClientInterface;
 use App\Infrastructure\Logging\ContextLogger;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -21,7 +21,7 @@ final class RefreshYouTubePlatformUsers
 	public function __construct(
 		private TalentRepositoryInterface $talentRepository,
 		private PlatformUserRepositoryInterface $platformUserRepository,
-		private YouTubeDataApiClient $youTubeDataApiClient,
+		private YouTubeDataApiClientInterface $youTubeDataApiClient,
 		LoggerInterface $logger,
 	) {
 		$this->logger = new ContextLogger($logger, [

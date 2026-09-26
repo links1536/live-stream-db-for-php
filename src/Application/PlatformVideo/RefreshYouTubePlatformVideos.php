@@ -10,7 +10,7 @@ use App\Domain\PlatformVideo\PlatformVideoStatus;
 use App\Domain\PlatformVideo\PrivacyStatus;
 use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
-use App\Infrastructure\Platform\YouTube\YouTubeDataApiClient;
+use App\Infrastructure\Platform\YouTube\YouTubeDataApiClientInterface;
 use App\Infrastructure\Logging\ContextLogger;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -22,7 +22,7 @@ final class RefreshYouTubePlatformVideos
 	public function __construct(
 		private PlatformVideoRepositoryInterface $platformVideoRepository,
 		private PlatformVideoUpdateTargetRepositoryInterface $platformVideoUpdateTargetRepository,
-		private YouTubeDataApiClient $youTubeDataApiClient,
+		private YouTubeDataApiClientInterface $youTubeDataApiClient,
 		LoggerInterface $logger,
 	) {
 		$this->logger = new ContextLogger($logger, [
