@@ -9,6 +9,7 @@ use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTarget;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Infrastructure\Database\DatabaseDateTime;
+use App\Infrastructure\Http\RequestBodyProviderInterface;
 use App\Infrastructure\Logging\ContextLogger;
 use App\Http\Response;
 use Psr\Log\LoggerInterface;
@@ -21,6 +22,7 @@ final class ReceiveYouTubeWebhook
 	public function __construct(
 		private YouTubeWebhookConfig $webhookConfig,
 		private PlatformVideoUpdateTargetRepositoryInterface $platformVideoUpdateTargetRepository,
+		private RequestBodyProviderInterface $requestBodyProvider,
 		LoggerInterface $logger,
 	) {
 		$this->logger = new ContextLogger($logger, [
@@ -41,7 +43,7 @@ final class ReceiveYouTubeWebhook
 		// ==============================
 
 		// 生データ取得（※署名検証のため加工禁止）
-		$rawBody = file_get_contents('php://input');
+		$rawBody = $this->requestBodyProvider->getBody();
 		if ($rawBody === false || $rawBody === '') {
 			return Response::text('', 400);
 		}

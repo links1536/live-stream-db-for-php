@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Platform\YouTube;
 
 use App\Infrastructure\Database\DatabaseDateTime;
+use App\Infrastructure\Http\HttpClientInterface;
 use App\Infrastructure\Logging\ContextLogger;
 use DateTimeImmutable;
 use JsonException;
@@ -19,6 +20,7 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
 
 	public function __construct(
 		private string $apiKey,
+		private HttpClientInterface $httpClient,
 		LoggerInterface $logger,
 	) {
 		$this->logger = new ContextLogger(
@@ -157,60 +159,35 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
 
 		$url = self::BASE_URL . $path . '?' . http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
 
-		$curl = curl_init($url);
-
-		if ($curl === false) {
-			$this->logger->warning(
-				'[YouTube Data API] cURL初期化に失敗',
-				[
-					'path' => $path,
-				],
+		try {
+			$httpResponse = $this->httpClient->get(
+				$url,
+				['Accept: application/json'],
 			);
-
-			throw new RuntimeException('cURLの初期化に失敗しました');
-		}
-
-		curl_setopt_array(
-			$curl,
-			[
-				CURLOPT_RETURNTRANSFER => true,
-				CURLOPT_CONNECTTIMEOUT => 10,
-				CURLOPT_TIMEOUT => 30,
-				CURLOPT_HTTPHEADER => [
-					'Accept: application/json',
-				],
-			],
-		);
-
-		$responseBody = curl_exec($curl);
-
-		if ($responseBody === false) {
-			$errorMessage = curl_error($curl);
+		} catch (\Throwable $e) {
 			$durationMs = (hrtime(true) - $startedAt) / 1_000_000;
-
-			curl_close($curl);
 
 			$this->logger->warning(
 				'[YouTube Data API] リクエスト失敗',
 				[
 					'path' => $path,
 					'durationMs' => $durationMs,
-					'errorMessage' => $errorMessage,
+					'errorMessage' => $e->getMessage(),
 				],
 			);
 
 			throw new RuntimeException(
 				sprintf(
 					'YouTube Data APIへのリクエストに失敗しました: %s',
-					$errorMessage,
+					$e->getMessage(),
 				),
+				previous: $e,
 			);
 		}
 
-		$statusCode = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+		$responseBody = $httpResponse->getBody();
+		$statusCode = $httpResponse->getStatusCode();
 		$durationMs = (hrtime(true) - $startedAt) / 1_000_000;
-
-		curl_close($curl);
 
 		$this->logger->debug(
 			'[YouTube Data API] レスポンス受信',

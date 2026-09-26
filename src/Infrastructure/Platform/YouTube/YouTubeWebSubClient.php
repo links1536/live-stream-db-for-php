@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Platform\YouTube;
 
 use App\Infrastructure\Logging\ContextLogger;
+use App\Infrastructure\Http\HttpClientInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
@@ -17,6 +18,7 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
 
 	public function __construct(
 		private YouTubeWebhookConfig $config,
+		private HttpClientInterface $httpClient,
 		LoggerInterface $logger,
 	) {
 		$this->logger = new ContextLogger(
@@ -65,63 +67,39 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
 		// 登録処理用クエリを作成
 		$requestBody = http_build_query($params, '', '&', PHP_QUERY_RFC3986);
 
-		$curl = curl_init(self::HUB_URL);
-
-		if ($curl === false) {
-			$this->logger->warning(
-				'[WebSub] cURL初期化に失敗',
+		try {
+			$httpResponse = $this->httpClient->post(
+				self::HUB_URL,
+				$requestBody,
 				[
-					'channelId' => $channelId,
-				],
-			);
-
-			throw new RuntimeException('Failed to initialize cURL');
-		}
-
-		curl_setopt_array(
-			$curl,
-			[
-				CURLOPT_POST => true,
-				CURLOPT_POSTFIELDS => $requestBody,
-				CURLOPT_RETURNTRANSFER => true,
-				CURLOPT_CONNECTTIMEOUT => 10,
-				CURLOPT_TIMEOUT => 30,
-				CURLOPT_HTTPHEADER => [
 					'Content-Type: application/x-www-form-urlencoded',
 					'Accept: */*',
 				],
-			],
-		);
-
-		$responseBody = curl_exec($curl);
-
-		if ($responseBody === false) {
-			$errorMessage = curl_error($curl);
+			);
+		} catch (\Throwable $e) {
 			$durationMs = (hrtime(true) - $startedAt) / 1_000_000;
-
-			curl_close($curl);
 
 			$this->logger->warning(
 				'[WebSub] 購読に失敗',
 				[
 					'channelId' => $channelId,
 					'durationMs' => $durationMs,
-					'errorMessage' => $errorMessage,
+					'errorMessage' => $e->getMessage(),
 				],
 			);
 
 			throw new RuntimeException(
 				sprintf(
 					'YouTube WebSub subscription request failed: %s',
-					$errorMessage,
+					$e->getMessage(),
 				),
+				previous: $e,
 			);
 		}
 
-		$statusCode = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+		$responseBody = $httpResponse->getBody();
+		$statusCode = $httpResponse->getStatusCode();
 		$durationMs = (hrtime(true) - $startedAt) / 1_000_000;
-
-		curl_close($curl);
 
 		$this->logger->debug(
 			'[WebSub] 購読レスポンス受信',

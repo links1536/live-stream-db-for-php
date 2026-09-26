@@ -8,6 +8,10 @@ use function DI\factory;
 use App\Http\Router;
 use Psr\Container\ContainerInterface;
 use App\Infrastructure\Database\Connection;
+use App\Infrastructure\Http\CurlHttpClient;
+use App\Infrastructure\Http\HttpClientInterface;
+use App\Infrastructure\Http\PhpInputRequestBodyProvider;
+use App\Infrastructure\Http\RequestBodyProviderInterface;
 use App\Infrastructure\Lock\JobLock;
 use App\Infrastructure\Logging\LoggerFactory;
 use Psr\Log\LoggerInterface;
@@ -86,7 +90,10 @@ return [
 	// APIクライアントをDIするためのバインド処理
 
 	YouTubeDataApiClientInterface::class => factory(
-		static function (LoggerInterface $logger): YouTubeDataApiClient {
+		static function (
+			HttpClientInterface $httpClient,
+			LoggerInterface $logger,
+		): YouTubeDataApiClient {
 			$apiKey = getenv('YOUTUBE_DATA_API_KEY');
 
 			if ($apiKey === false || $apiKey === '') {
@@ -95,6 +102,7 @@ return [
 
 			return new YouTubeDataApiClient(
 				apiKey: $apiKey,
+				httpClient: $httpClient,
 				logger: $logger,
 			);
 		},
@@ -139,6 +147,14 @@ return [
 
 	YouTubeWebSubClientInterface::class => autowire(
 		YouTubeWebSubClient::class,
+	),
+
+	HttpClientInterface::class => autowire(
+		CurlHttpClient::class,
+	),
+
+	RequestBodyProviderInterface::class => autowire(
+		PhpInputRequestBodyProvider::class,
 	),
 
 	JobLock::class => autowire(
