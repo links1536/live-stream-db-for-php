@@ -89,6 +89,17 @@ final class YouTubeDataApiClientTest extends TestCase
 		$this->createClient($httpClient)->findChannelsByIds(['channel-1']);
 	}
 
+	public function testRejectsTransportFailure(): void
+	{
+		$httpClient = $this->createMock(HttpClientInterface::class);
+		$httpClient->method('get')->willThrowException(new RuntimeException('connection timed out'));
+
+		$this->expectException(RuntimeException::class);
+		$this->expectExceptionMessage('connection timed out');
+
+		$this->createClient($httpClient)->findChannelsByIds(['channel-1']);
+	}
+
 	public function testDoesNotRequestApiForEmptyIds(): void
 	{
 		$httpClient = $this->createMock(HttpClientInterface::class);

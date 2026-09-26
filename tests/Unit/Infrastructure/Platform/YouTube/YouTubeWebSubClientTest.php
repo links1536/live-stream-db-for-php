@@ -50,6 +50,17 @@ final class YouTubeWebSubClientTest extends TestCase
 		$this->createClient($httpClient)->subscribe('channel-1');
 	}
 
+	public function testRejectsTransportFailure(): void
+	{
+		$httpClient = $this->createMock(HttpClientInterface::class);
+		$httpClient->method('post')->willThrowException(new RuntimeException('connection timed out'));
+
+		$this->expectException(RuntimeException::class);
+		$this->expectExceptionMessage('connection timed out');
+
+		$this->createClient($httpClient)->subscribe('channel-1');
+	}
+
 	private function createClient(HttpClientInterface $httpClient): YouTubeWebSubClient
 	{
 		return new YouTubeWebSubClient(

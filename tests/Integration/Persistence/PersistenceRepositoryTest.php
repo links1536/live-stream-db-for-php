@@ -6,10 +6,14 @@ namespace Tests\Integration\Persistence;
 
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformUser\PlatformUser;
+use App\Domain\PlatformVideo\PlatformVideo;
+use App\Domain\PlatformVideo\PlatformVideoStatus;
+use App\Domain\PlatformVideo\PrivacyStatus;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTarget;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Infrastructure\Database\Connection;
 use App\Infrastructure\Persistence\PlatformUserRepository;
+use App\Infrastructure\Persistence\PlatformVideoRepository;
 use App\Infrastructure\Persistence\PlatformVideoUpdateTargetRepository;
 use App\Infrastructure\Persistence\PlatformWebhookSubscriptionRepository;
 use DateTimeImmutable;
@@ -97,6 +101,43 @@ final class PersistenceRepositoryTest extends TestCase
 		self::assertSame([], $repository->findIdsByPlatformId(PlatformId::YouTube));
 	}
 
+	public function testPlatformVideoRepositorySavesFindsAndDeletesExpiredVideos(): void
+	{
+		$this->pdo->exec("INSERT INTO talents (id, name) VALUES ('talent-1', 'タレント')");
+		(new PlatformUserRepository($this->connection()))->save(new PlatformUser(
+			PlatformId::YouTube,
+			'channel-1',
+			'talent-1',
+			'@channel',
+			'チャンネル',
+			'https://example.com/icon.png',
+		));
+		$repository = new PlatformVideoRepository($this->connection());
+		$repository->saveAll([
+			$this->video('video-old', PlatformVideoStatus::Video, '2026-01-01T00:00:00Z'),
+			$this->video('video-live-ended', PlatformVideoStatus::LiveEnded, '2026-01-03T00:00:00Z', '2026-01-01T00:00:00Z'),
+			$this->video('video-current', PlatformVideoStatus::Upcoming, '2026-01-03T00:00:00Z'),
+		]);
+
+		$found = $repository->find(PlatformId::YouTube, 'video-current');
+		self::assertNotNull($found);
+		self::assertSame(PlatformVideoStatus::Upcoming, $found->getStatus());
+		self::assertSame(PrivacyStatus::Public, $found->getPrivacyStatus());
+		self::assertEqualsCanonicalizing(
+			['video-old', 'video-live-ended', 'video-current'],
+			$repository->findIdsByPlatformId(PlatformId::YouTube),
+		);
+
+		self::assertSame(2, $repository->deleteExpired(
+			new DateTimeImmutable('2026-01-02T00:00:00Z'),
+			new DateTimeImmutable('2026-01-02T00:00:00Z'),
+		));
+		self::assertCount(1, $repository->findAllByPlatformUserId(PlatformId::YouTube, 'channel-1'));
+
+		$repository->delete($found);
+		self::assertNull($repository->find(PlatformId::YouTube, 'video-current'));
+	}
+
 	public function testPlatformWebhookSubscriptionRepositoryFindsMissingAndExpiredSubscriptions(): void
 	{
 		$this->pdo->exec("INSERT INTO talents (id, name) VALUES ('talent-1', 'タレント')");
@@ -148,6 +189,27 @@ final class PersistenceRepositoryTest extends TestCase
 			),
 			$this->testEnvironment('DB_USER'),
 			$this->testEnvironment('DB_PASSWORD'),
+		);
+	}
+
+	private function video(
+		string $videoId,
+		PlatformVideoStatus $status,
+		string $publishedAt,
+		?string $actualEndAt = null,
+	): PlatformVideo {
+		return new PlatformVideo(
+			PlatformId::YouTube,
+			$videoId,
+			'channel-1',
+			$videoId,
+			'https://example.com/thumbnail.jpg',
+			$status,
+			PrivacyStatus::Public,
+			new DateTimeImmutable($publishedAt),
+			null,
+			null,
+			$actualEndAt === null ? null : new DateTimeImmutable($actualEndAt),
 		);
 	}
 
