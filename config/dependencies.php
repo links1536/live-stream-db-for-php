@@ -23,6 +23,10 @@ use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
 use App\Infrastructure\Platform\YouTube\YouTubeWebSubClient;
 use App\Infrastructure\Platform\YouTube\YouTubeWebSubClientInterface;
 
+use App\Infrastructure\Platform\TwitCasting\TwitCastingApiClient;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingApiClientInterface;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingAccessTokenProvider;
+
 //==========================================
 // DI用のリポジトリインポート
 
@@ -45,16 +49,16 @@ use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInte
 use App\Infrastructure\Persistence\PlatformVideoUpdateTargetRepository;
 
 $getRequiredEnv = static function (string $name): string {
-				$value = getenv($name);
+	$value = getenv($name);
 
-				if ($value === false || $value === '') {
-					throw new \RuntimeException(
-						"Environment variable is not set: {$name}",
-					);
-				}
+	if ($value === false || $value === '') {
+		throw new \RuntimeException(
+			"Environment variable is not set: {$name}",
+		);
+	}
 
-				return $value;
-			};
+	return $value;
+};
 
 $getOptionalEnv = static function (string $name): ?string {
 	$value = getenv($name);
@@ -125,6 +129,22 @@ return [
 
 	YouTubeWebSubClientInterface::class => autowire(
 		YouTubeWebSubClient::class,
+	),
+
+	TwitCastingApiClientInterface::class => factory(
+		static function (
+			HttpClientInterface $httpClient,
+			LoggerInterface $logger,
+		) use ($getRequiredEnv): TwitCastingApiClient {
+			return new TwitCastingApiClient(
+				accessTokenProvider: TwitCastingAccessTokenProvider::fromClientCredentials(
+					$getRequiredEnv('TWITCASTING_CLIENT_ID'),
+					$getRequiredEnv('TWITCASTING_CLIENT_SECRET'),
+				),
+				httpClient: $httpClient,
+				logger: $logger,
+			);
+		},
 	),
 
 	HttpClientInterface::class => autowire(

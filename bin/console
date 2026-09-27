@@ -5,9 +5,13 @@ declare(strict_types=1);
 
 use App\Console\Command\UpdateYouTubePlatformUsersCommand;
 use App\Console\Command\UpdateYouTubePlatformVideosCommand;
-use App\Console\Command\DeleteExpiredPlatformVideosCommand;
 use App\Console\Command\UpdateYouTubeWebhookSubscriptionCommand;
 
+use App\Console\Command\UpdateTwitCastingPlatformUsersCommand;
+use App\Console\Command\GetTwitCastingPlatformVideosCommand;
+
+use App\Console\Command\DeleteExpiredPlatformVideosCommand;
+use App\Console\Command\UpdateTwitCastingPlatformVideosCommand;
 use Psr\Container\ContainerInterface;
 
 /** @var ContainerInterface $container */
@@ -17,39 +21,60 @@ $container = require dirname(__DIR__) . '/bootstrap/app.php';
 $commandName = $argv[1] ?? null;
 
 switch ($commandName) {
-	case 'youtube:platform-users:update':
-		$command = $container->get(
-			UpdateYouTubePlatformUsersCommand::class,
-		);
+    case 'youtube:platform-users:update':
+        $command = $container->get(
+            UpdateYouTubePlatformUsersCommand::class,
+        );
 
-		exit($command->execute());
+        exit($command->execute());
 
-	case 'youtube:platform-videos:update':
-		$command = $container->get(
-			UpdateYouTubePlatformVideosCommand::class,
-		);
+    case 'youtube:platform-videos:update':
+        $command = $container->get(
+            UpdateYouTubePlatformVideosCommand::class,
+        );
 
-		exit($command->execute());
+        exit($command->execute());
 
-	case 'youtube:webhook-subscriptions:update':
-		$command = $container->get(
-			UpdateYouTubeWebhookSubscriptionCommand::class,
-		);
+    case 'youtube:webhook-subscriptions:update':
+        $command = $container->get(
+            UpdateYouTubeWebhookSubscriptionCommand::class,
+        );
 
-		exit($command->execute());
+        exit($command->execute());
 
-	case 'all:platform-videos:delete-expired':
-		$command = $container->get(
-			DeleteExpiredPlatformVideosCommand::class,
-		);
+    case 'twitcasting:platform-users:update':
+        $command = $container->get(
+            UpdateTwitCastingPlatformUsersCommand::class,
+        );
 
-		exit($command->execute());
+        exit($command->execute());
 
-	default:
-		fwrite(
-			STDERR,
-			"Unknown command: {$commandName}\n",
-		);
+    case 'twitcasting:platform-videos:update':
+        $command = $container->get(
+            UpdateTwitCastingPlatformVideosCommand::class,
+        );
 
-		exit(1);
+        exit($command->execute());
+
+    case 'twitcasting:platform-videos:listed':
+        $command = $container->get(
+            GetTwitCastingPlatformVideosCommand::class,
+        );
+
+        exit($command->execute());
+
+    case 'all:platform-videos:delete-expired':
+        $command = $container->get(
+            DeleteExpiredPlatformVideosCommand::class,
+        );
+
+        exit($command->execute());
+
+    default:
+        fwrite(
+            STDERR,
+            "Unknown command: {$commandName}\n",
+        );
+
+        exit(1);
 }
