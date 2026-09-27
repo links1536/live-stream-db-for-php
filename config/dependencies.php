@@ -27,6 +27,9 @@ use App\Infrastructure\Platform\TwitCasting\TwitCastingApiClient;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingApiClientInterface;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingAccessTokenProvider;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingApiRequestExecutor;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookClient;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookConfig;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookClientInterface;
 
 //==========================================
 // DI用のリポジトリインポート
@@ -164,6 +167,19 @@ return [
 				logger: $logger,
 			);
 		},
+	),
+
+	TwitCastingWebhookConfig::class => factory(
+		static function () use ($getOptionalEnv): TwitCastingWebhookConfig {
+			return new TwitCastingWebhookConfig(
+				apiBaseUrl: $getOptionalEnv('TWITCASTING_WEBHOOK_API_BASE_URL')
+					?? 'https://apiv2.twitcasting.tv',
+			);
+		},
+	),
+
+	TwitCastingWebhookClientInterface::class => autowire(
+		TwitCastingWebhookClient::class,
 	),
 
 	HttpClientInterface::class => autowire(

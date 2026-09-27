@@ -31,6 +31,7 @@ services:
       YOUTUBE_WEBHOOK_SECRET: ${YOUTUBE_WEBHOOK_SECRET}
       TWITCASTING_CLIENT_ID: ${TWITCASTING_CLIENT_ID}
       TWITCASTING_CLIENT_SECRET: ${TWITCASTING_CLIENT_SECRET}
+      TWITCASTING_WEBHOOK_API_BASE_URL: ${TWITCASTING_WEBHOOK_API_BASE_URL:-https://apiv2.twitcasting.tv}
     depends_on:
       mysql:
         condition: service_healthy

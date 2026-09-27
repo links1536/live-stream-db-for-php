@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\PlatformWebhookSubscription;
+
+use App\Domain\Platform\PlatformId;
+use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
+use App\Infrastructure\Logging\ContextLogger;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookClientInterface;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookType;
+use Psr\Log\LoggerInterface;
+use Throwable;
+
+// App\Application\PlatformWebhookSubscription\UpdateTwitCastingWebhookSubscriptions
+final class UpdateTwitCastingWebhookSubscriptions
+{
+    public function __construct(
+        private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
+        private TwitCastingWebhookClientInterface $twitCastingWebhookClient,
+        LoggerInterface $logger,
+    ) {
+        $this->logger = new ContextLogger($logger, [
+            'platform' => 'twitcasting',
+            'operation' => 'webhook-subscription-update',
+        ]);
+    }
+
+    private LoggerInterface $logger;
+    public function execute(): void
+    {
+        // TwitCasting Webhook は有効期限を持たないため、未登録のチャンネルだけを対象にする。
+        $platformUserIds = $this->platformWebhookSubscriptionRepository->findPlatformUserIdsBySubscriptionRequired(
+            PlatformId::TwitCasting,
+            null,
+        );
+
+        if ($platformUserIds === []) {
+            $this->logger->debug(
+                '[WebSub 購読更新] 対象なし',
+                [
+                    'targetCount' => 0,
+                ],
+            );
+
+            return;
+        }
+
+        $this->logger->info(
+            '[WebSub 購読更新] 開始',
+            [
+                'targetCount' => count($platformUserIds),
+            ],
+        );
+
+        foreach ($platformUserIds as $platformUserId) {
+            $this->logger->debug(
+                '[WebSub 購読更新] 対象',
+                [
+                    'channelId' => $platformUserId,
+                ],
+            );
+
+            try {
+                $this->twitCastingWebhookClient->registerWebhook(
+                    $platformUserId,
+                    [
+                        TwitCastingWebhookType::LiveStart,
+                        TwitCastingWebhookType::LiveEnd,
+                        TwitCastingWebhookType::LiveScheduleCreate,
+                        TwitCastingWebhookType::LiveScheduleUpdate,
+                        TwitCastingWebhookType::LiveScheduleDelete,
+                    ],
+                );
+            } catch (Throwable $e) {
+                $this->logger->error(
+                    '[WebSub 購読更新] 失敗',
+                    [
+                        'channelId' => $platformUserId,
+                        'exception' => $e,
+                    ],
+                );
+            }
+        }
+    }
+}
