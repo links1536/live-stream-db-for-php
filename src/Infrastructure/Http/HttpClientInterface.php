@@ -15,4 +15,9 @@ interface HttpClientInterface
      * @param string[] $headers
      */
     public function post(string $url, string $body, array $headers): HttpResponse;
+
+    /**
+     * @param string[] $headers
+     */
+    public function delete(string $url, array $headers): HttpResponse;
 }

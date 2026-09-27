@@ -25,6 +25,17 @@ final class CurlHttpClient implements HttpClientInterface
         );
     }
 
+    public function delete(string $url, array $headers): HttpResponse
+    {
+        return $this->request(
+            $url,
+            $headers,
+            [
+                CURLOPT_CUSTOMREQUEST => "DELETE",
+            ],
+        );
+    }
+
     /**
      * @param string[] $headers
      * @param array<int, mixed> $options
