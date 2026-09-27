@@ -44,14 +44,7 @@ use App\Infrastructure\Persistence\PlatformWebhookSubscriptionRepository;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Infrastructure\Persistence\PlatformVideoUpdateTargetRepository;
 
-return [
-
-	//==========================================
-	// DBへのコネクションを作成するためのファクトリー
-
-	Connection::class => factory(
-		static function (): Connection {
-			$getEnv = static function (string $name): string {
+$getRequiredEnv = static function (string $name): string {
 				$value = getenv($name);
 
 				if ($value === false || $value === '') {
@@ -63,15 +56,32 @@ return [
 				return $value;
 			};
 
+$getOptionalEnv = static function (string $name): ?string {
+	$value = getenv($name);
+
+	if ($value === false || $value === '') {
+		return null;
+	}
+
+	return $value;
+};
+
+return [
+
+	//==========================================
+	// DBへのコネクションを作成するためのファクトリー
+
+	Connection::class => factory(
+		static function () use ($getRequiredEnv): Connection {
 			return new Connection(
 				dsn: sprintf(
 					'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
-					$getEnv('DB_HOST'),
-					$getEnv('DB_PORT'),
-					$getEnv('DB_NAME'),
+					$getRequiredEnv('DB_HOST'),
+					$getRequiredEnv('DB_PORT'),
+					$getRequiredEnv('DB_NAME'),
 				),
-				username: $getEnv('DB_USER'),
-				password: $getEnv('DB_PASSWORD'),
+				username: $getRequiredEnv('DB_USER'),
+				password: $getRequiredEnv('DB_PASSWORD'),
 			);
 		},
 	),
@@ -91,15 +101,9 @@ return [
 		static function (
 			HttpClientInterface $httpClient,
 			LoggerInterface $logger,
-		): YouTubeDataApiClient {
-			$apiKey = getenv('YOUTUBE_DATA_API_KEY');
-
-			if ($apiKey === false || $apiKey === '') {
-				throw new \RuntimeException('Environment variable is not set: YOUTUBE_DATA_API_KEY');
-			}
-
+		) use ($getRequiredEnv): YouTubeDataApiClient {
 			return new YouTubeDataApiClient(
-				apiKey: $apiKey,
+				apiKey: $getRequiredEnv('YOUTUBE_DATA_API_KEY'),
 				httpClient: $httpClient,
 				logger: $logger,
 			);
@@ -107,32 +111,7 @@ return [
 	),
 
 	YouTubeWebhookConfig::class => factory(
-		static function (): YouTubeWebhookConfig {
-
-			// 必須環境変数
-			$getRequiredEnv = static function (string $name): string {
-				$value = getenv($name);
-
-				if ($value === false || $value === '') {
-					throw new \RuntimeException(
-						"Environment variable is not set: {$name}",
-					);
-				}
-
-				return $value;
-			};
-
-			// オプション環境変数
-			$getOptionalEnv = static function (string $name): ?string {
-				$value = getenv($name);
-
-				if ($value === false || $value === '') {
-					return null;
-				}
-
-				return $value;
-			};
-
+		static function () use ($getRequiredEnv, $getOptionalEnv): YouTubeWebhookConfig {
 			return new YouTubeWebhookConfig(
 				hubUrl: $getRequiredEnv('YOUTUBE_WEBSUB_HUB_URL'),
 				callbackUrl: $getRequiredEnv('YOUTUBE_WEBHOOK_CALLBACK_URL'),
