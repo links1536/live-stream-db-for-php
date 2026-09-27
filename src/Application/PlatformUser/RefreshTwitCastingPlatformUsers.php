@@ -16,8 +16,6 @@ use Throwable;
 
 final class RefreshTwitCastingPlatformUsers
 {
-    private const int MAX_CHANNEL_IDS_PER_REQUEST = 50;
-
     public function __construct(
         private TalentRepositoryInterface $talentRepository,
         private PlatformUserRepositoryInterface $platformUserRepository,
@@ -108,8 +106,8 @@ final class RefreshTwitCastingPlatformUsers
                 $this->logger->debug(
                     '[TwitCasting ユーザー更新] 表示IDから見つかりません',
                     [
-                      'talentId' => $platformDisplayId->getTalentId(),
-                       'displayId' => $platformDisplayId->getDisplayId(),
+                        'talentId' => $platformDisplayId->getTalentId(),
+                        'displayId' => $platformDisplayId->getDisplayId(),
                     ],
                 );
                 return;

@@ -26,13 +26,14 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
         $this->logger = new ContextLogger(
             $logger,
             [
-              'platform' => 'youtube',
-               'operation' => 'data-api',
+                'platform' => 'youtube',
+                'operation' => 'data-api',
             ],
         );
     }
 
     private LoggerInterface $logger;
+
     public function findChannelByHandle(string $handle): ?YouTubeChannel
     {
         $response = $this->get(
@@ -150,7 +151,7 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
         $this->logger->debug(
             '[YouTube Data API] リクエスト開始',
             [
-              'path' => $path,
+                'path' => $path,
             ],
         );
 
@@ -163,14 +164,14 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
                 ['Accept: application/json'],
             );
         } catch (\Throwable $e) {
-                  $durationMs = (hrtime(true) - $startedAt) / 1_000_000;
+            $durationMs = (hrtime(true) - $startedAt) / 1_000_000;
 
             $this->logger->warning(
                 '[YouTube Data API] リクエスト失敗',
                 [
-                  'path' => $path,
-                   'durationMs' => $durationMs,
-                   'errorMessage' => $e->getMessage(),
+                    'path' => $path,
+                    'durationMs' => $durationMs,
+                    'errorMessage' => $e->getMessage(),
                 ],
             );
 
@@ -190,23 +191,23 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
         $this->logger->debug(
             '[YouTube Data API] レスポンス受信',
             [
-              'path' => $path,
-               'statusCode' => $statusCode,
-               'durationMs' => $durationMs,
-               'responseLength' => strlen($responseBody),
+                'path' => $path,
+                'statusCode' => $statusCode,
+                'durationMs' => $durationMs,
+                'responseLength' => strlen($responseBody),
             ],
         );
 
         try {
             $response = json_decode($responseBody, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-                   $this->logger->warning(
-                       '[YouTube Data API] JSON以外のレスポンスを受信',
-                       [
-                       'path' => $path,
-                       'statusCode' => $statusCode,
-                       ],
-                   );
+            $this->logger->warning(
+                '[YouTube Data API] JSON以外のレスポンスを受信',
+                [
+                    'path' => $path,
+                    'statusCode' => $statusCode,
+                ],
+            );
 
             throw new RuntimeException('YouTube Data APIのレスポンスをJSONとして解析できませんでした', previous: $e);
         }
@@ -215,12 +216,12 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
             $this->logger->warning(
                 '[YouTube Data API] レスポンス形式が不正',
                 [
-                  'path' => $path,
-                   'statusCode' => $statusCode,
-                  ],
+                    'path' => $path,
+                    'statusCode' => $statusCode,
+                ],
             );
 
-               throw new RuntimeException('YouTube Data APIから不正なレスポンスが返されました');
+            throw new RuntimeException('YouTube Data APIから不正なレスポンスが返されました');
         }
 
         if ($statusCode < 200 || $statusCode >= 300) {
@@ -233,9 +234,9 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
             $this->logger->warning(
                 '[YouTube Data API] エラーレスポンスを受信',
                 [
-                  'path' => $path,
-                   'statusCode' => $statusCode,
-                   'errorMessage' => $errorMessage,
+                    'path' => $path,
+                    'statusCode' => $statusCode,
+                    'errorMessage' => $errorMessage,
                 ],
             );
 
@@ -251,9 +252,9 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
         $this->logger->debug(
             '[YouTube Data API] リクエスト成功',
             [
-              'path' => $path,
-               'statusCode' => $statusCode,
-               'durationMs' => $durationMs,
+                'path' => $path,
+                'statusCode' => $statusCode,
+                'durationMs' => $durationMs,
             ],
         );
 

@@ -21,13 +21,14 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
         $this->logger = new ContextLogger(
             $logger,
             [
-              'platform' => 'youtube',
-               'operation' => 'websub',
+                'platform' => 'youtube',
+                'operation' => 'websub',
             ],
         );
     }
 
     private LoggerInterface $logger;
+
     public function subscribe(
         string $channelId,
     ): void {
@@ -36,7 +37,7 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
         $this->logger->debug(
             '[WebSub] 購読開始',
             [
-              'channelId' => $channelId,
+                'channelId' => $channelId,
             ],
         );
 
@@ -67,19 +68,19 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
                 $this->config->getHubUrl(),
                 $requestBody,
                 [
-                  'Content-Type: application/x-www-form-urlencoded',
-                 'Accept: */*',
+                    'Content-Type: application/x-www-form-urlencoded',
+                    'Accept: */*',
                 ],
             );
         } catch (\Throwable $e) {
-                  $durationMs = (hrtime(true) - $startedAt) / 1_000_000;
+            $durationMs = (hrtime(true) - $startedAt) / 1_000_000;
 
             $this->logger->warning(
                 '[WebSub] 購読に失敗',
                 [
-                  'channelId' => $channelId,
-                 'durationMs' => $durationMs,
-                   'errorMessage' => $e->getMessage(),
+                    'channelId' => $channelId,
+                    'durationMs' => $durationMs,
+                    'errorMessage' => $e->getMessage(),
                 ],
             );
 
@@ -99,10 +100,10 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
         $this->logger->debug(
             '[WebSub] 購読レスポンス受信',
             [
-              'channelId' => $channelId,
-             'statusCode' => $statusCode,
-               'durationMs' => $durationMs,
-               'responseLength' => strlen($responseBody),
+                'channelId' => $channelId,
+                'statusCode' => $statusCode,
+                'durationMs' => $durationMs,
+                'responseLength' => strlen($responseBody),
             ],
         );
 
@@ -110,9 +111,9 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
             $this->logger->warning(
                 '[WebSub] エラーレスポンスを受信',
                 [
-                  'channelId' => $channelId,
-                 'statusCode' => $statusCode,
-                   'responseLength' => strlen($responseBody),
+                    'channelId' => $channelId,
+                    'statusCode' => $statusCode,
+                    'responseLength' => strlen($responseBody),
                 ],
             );
 
@@ -128,9 +129,9 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
         $this->logger->debug(
             '[WebSub] 購読成功',
             [
-              'channelId' => $channelId,
-             'statusCode' => $statusCode,
-               'durationMs' => $durationMs,
+                'channelId' => $channelId,
+                'statusCode' => $statusCode,
+                'durationMs' => $durationMs,
             ],
         );
     }

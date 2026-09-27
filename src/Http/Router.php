@@ -90,9 +90,7 @@ final class Router implements RequestHandlerInterface
             );
 
             if (!is_callable([$controller, $action])) {
-                throw new RuntimeException(
-                    "Route handler is not callable: {$controllerClass}::{$action}",
-                );
+                throw new RuntimeException("Route handler is not callable: {$controllerClass}::{$action}");
             }
 
             $response = $controller->{$action}(
@@ -101,9 +99,7 @@ final class Router implements RequestHandlerInterface
             );
 
             if (!$response instanceof ResponseInterface) {
-                throw new RuntimeException(
-                    'Route handler must return ResponseInterface',
-                );
+                throw new RuntimeException('Route handler must return ResponseInterface');
             }
 
             return $response;
@@ -136,9 +132,8 @@ final class Router implements RequestHandlerInterface
     /**
      * @return array{0: string, 1: string[]}
      */
-    private function compilePath(
-        string $path,
-    ): array {
+    private function compilePath(string $path): array
+    {
         if ($path === '/') {
             return [
                 '#^/?$#',

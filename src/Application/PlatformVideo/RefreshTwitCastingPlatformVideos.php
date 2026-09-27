@@ -27,8 +27,8 @@ final class RefreshTwitCastingPlatformVideos
         LoggerInterface $logger,
     ) {
         $this->logger = new ContextLogger($logger, [
-           'platform' => 'twitcasting',
-           'operation' => 'platform-video-refresh',
+            'platform' => 'twitcasting',
+            'operation' => 'platform-video-refresh',
         ]);
     }
 
@@ -73,7 +73,7 @@ final class RefreshTwitCastingPlatformVideos
                 ],
             );
 
-              return;
+            return;
         }
 
         foreach ($requestIds as $videoId) {

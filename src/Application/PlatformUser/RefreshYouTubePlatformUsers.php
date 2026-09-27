@@ -44,8 +44,8 @@ final class RefreshYouTubePlatformUsers
             $this->logger->debug(
                 '[YouTube ユーザー更新] 対象なし',
                 [
-                  'displayIdCount' => 0,
-                 'registeredUserCount' => count($platformUsers),
+                    'displayIdCount' => 0,
+                    'registeredUserCount' => count($platformUsers),
                     'requestCount' => 0,
                 ],
             );
@@ -55,7 +55,7 @@ final class RefreshYouTubePlatformUsers
         $this->logger->debug(
             '[YouTube ユーザー更新] 対象を取得',
             [
-              'displayIdCount' => count($platformDisplayIds),
+                'displayIdCount' => count($platformDisplayIds),
                 'registeredUserCount' => count($platformUsers),
             ],
         );
@@ -77,8 +77,8 @@ final class RefreshYouTubePlatformUsers
                 $this->logger->debug(
                     '[YouTube ユーザー更新] 作成対象',
                     [
-                      'talentId' => $platformDisplayId->getTalentId(),
-                       'displayId' => $platformDisplayId->getDisplayId(),
+                        'talentId' => $platformDisplayId->getTalentId(),
+                        'displayId' => $platformDisplayId->getDisplayId(),
                     ],
                 );
                 $this->createPlatformUser(
@@ -91,7 +91,7 @@ final class RefreshYouTubePlatformUsers
             $this->logger->debug(
                 '[YouTube ユーザー更新] 更新対象',
                 [
-                  'platformUserId' => $platformUser->getPlatformUserId(),
+                    'platformUserId' => $platformUser->getPlatformUserId(),
                     'displayId' => $platformUser->getDisplayId(),
                 ],
             );
@@ -123,8 +123,8 @@ final class RefreshYouTubePlatformUsers
                 $this->logger->debug(
                     '[YouTube ユーザー更新] 表示IDから見つかりません',
                     [
-                      'talentId' => $platformDisplayId->getTalentId(),
-                       'displayId' => $platformDisplayId->getDisplayId(),
+                        'talentId' => $platformDisplayId->getTalentId(),
+                        'displayId' => $platformDisplayId->getDisplayId(),
                     ],
                 );
                 return;

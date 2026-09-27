@@ -25,13 +25,13 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->prepare(
             'SELECT
-				platform_id,
-				platform_user_id,
-				lease_expires_at
-			FROM platform_webhook_subscriptions
-			WHERE platform_id = :platform_id
-				AND platform_user_id = :platform_user_id
-			LIMIT 1'
+                platform_id,
+                platform_user_id,
+                lease_expires_at
+            FROM platform_webhook_subscriptions
+            WHERE platform_id = :platform_id
+                AND platform_user_id = :platform_user_id
+            LIMIT 1'
         );
 
         // 値をバインド
@@ -56,11 +56,11 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
         // タレント情報に紐付くプラットフォームごとの表示ID
         $stmt = $pdo->prepare(
             'SELECT
-				platform_id,
-				platform_user_id,
-				lease_expires_at
-			FROM platform_webhook_subscriptions
-			WHERE platform_id = :platform_id'
+                platform_id,
+                platform_user_id,
+                lease_expires_at
+            FROM platform_webhook_subscriptions
+            WHERE platform_id = :platform_id'
         );
 
         // 実際の値をバインドして実行
@@ -86,12 +86,12 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
         // タレント情報に紐付くプラットフォームごとの表示ID
         $stmt = $pdo->prepare(
             'SELECT
-				platform_id,
-				platform_user_id,
-				lease_expires_at
-			FROM platform_webhook_subscriptions
-			WHERE platform_id = :platform_id
-				AND lease_expires_at <= :datetime'
+                platform_id,
+                platform_user_id,
+                lease_expires_at
+            FROM platform_webhook_subscriptions
+            WHERE platform_id = :platform_id
+                AND lease_expires_at <= :datetime'
         );
 
         // 実際の値をバインドして実行
@@ -118,17 +118,17 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
         // タレント情報に紐付くプラットフォームごとの表示ID
         $stmt = $pdo->prepare(
             'SELECT
-				users.platform_user_id
-			FROM platform_users AS users
-			LEFT JOIN platform_webhook_subscriptions AS subscription
-				ON subscription.platform_id = users.platform_id
-				AND subscription.platform_user_id = users.platform_user_id
-			WHERE users.platform_id = :platform_id
-				AND (
-					   subscription.platform_user_id IS NULL
-					OR subscription.lease_expires_at <= :datetime
-				)
-			ORDER BY users.platform_user_id'
+                users.platform_user_id
+            FROM platform_users AS users
+            LEFT JOIN platform_webhook_subscriptions AS subscription
+                ON subscription.platform_id = users.platform_id
+                AND subscription.platform_user_id = users.platform_user_id
+            WHERE users.platform_id = :platform_id
+                AND (
+                    subscription.platform_user_id IS NULL
+                    OR subscription.lease_expires_at <= :datetime
+                )
+            ORDER BY users.platform_user_id'
         );
 
         // 実際の値をバインドして実行
@@ -155,10 +155,10 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
         // タレント情報に紐付くプラットフォームごとの表示ID
         $stmt = $pdo->query(
             'SELECT
-				platform_id,
-				platform_user_id,
-				lease_expires_at
-			FROM platform_webhook_subscriptions'
+                platform_id,
+                platform_user_id,
+                lease_expires_at
+            FROM platform_webhook_subscriptions'
         );
 
         // 結果を取得
@@ -178,18 +178,18 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
         // 主キー競合時は UPDATE に切り替える
         $stmt = $pdo->prepare(
             'INSERT INTO platform_webhook_subscriptions (
-				platform_id,
-				platform_user_id,
-				lease_expires_at
-			) VALUES (
-				:platform_id,
-				:platform_user_id,
-				:lease_expires_at
-			)
-			ON DUPLICATE KEY UPDATE
-				platform_id = VALUES(platform_id),
-				platform_user_id = VALUES(platform_user_id),
-				lease_expires_at = VALUES(lease_expires_at)'
+                platform_id,
+                platform_user_id,
+                lease_expires_at
+            ) VALUES (
+                :platform_id,
+                :platform_user_id,
+                :lease_expires_at
+            )
+            ON DUPLICATE KEY UPDATE
+                platform_id = VALUES(platform_id),
+                platform_user_id = VALUES(platform_user_id),
+                lease_expires_at = VALUES(lease_expires_at)'
         );
 
         $stmt->execute([
@@ -205,8 +205,8 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
 
         $stmt = $pdo->prepare(
             'DELETE FROM platform_webhook_subscriptions
-			WHERE platform_id = :platform_id
-				AND platform_user_id = :platform_user_id'
+            WHERE platform_id = :platform_id
+                AND platform_user_id = :platform_user_id'
         );
 
         $stmt->execute([

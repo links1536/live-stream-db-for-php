@@ -24,8 +24,8 @@ final class UpdateYouTubeWebhookSubscriptions
         LoggerInterface $logger,
     ) {
         $this->logger = new ContextLogger($logger, [
-           'platform' => 'youtube',
-           'operation' => 'webhook-subscription-update',
+            'platform' => 'youtube',
+            'operation' => 'webhook-subscription-update',
         ]);
     }
 
@@ -42,19 +42,19 @@ final class UpdateYouTubeWebhookSubscriptions
             $this->logger->debug(
                 '[WebSub 購読更新] 対象なし',
                 [
-                  'subscriptionRequiredBefore' => DatabaseDateTime::format($subscriptionRequiredBefore),
-                 'targetCount' => 0,
+                    'subscriptionRequiredBefore' => DatabaseDateTime::format($subscriptionRequiredBefore),
+                    'targetCount' => 0,
                 ],
             );
 
-               return;
+            return;
         }
 
         $this->logger->info(
             '[WebSub 購読更新] 開始',
             [
-              'subscriptionRequiredBefore' => DatabaseDateTime::format($subscriptionRequiredBefore),
-             'targetCount' => count($platformUserIds),
+                'subscriptionRequiredBefore' => DatabaseDateTime::format($subscriptionRequiredBefore),
+                'targetCount' => count($platformUserIds),
             ],
         );
 
@@ -62,7 +62,7 @@ final class UpdateYouTubeWebhookSubscriptions
             $this->logger->debug(
                 '[WebSub 購読更新] 対象',
                 [
-                  'channelId' => $platformUserId,
+                    'channelId' => $platformUserId,
                     'subscriptionRequiredBefore' => DatabaseDateTime::format($subscriptionRequiredBefore),
                 ],
             );
@@ -70,13 +70,13 @@ final class UpdateYouTubeWebhookSubscriptions
             try {
                 $this->youTubeWebSubClient->subscribe($platformUserId);
             } catch (Throwable $e) {
-                           $this->logger->error(
-                               '[WebSub 購読更新] 失敗',
-                               [
-                               'channelId' => $platformUserId,
-                               'exception' => $e,
-                               ],
-                           );
+                $this->logger->error(
+                    '[WebSub 購読更新] 失敗',
+                    [
+                        'channelId' => $platformUserId,
+                        'exception' => $e,
+                    ],
+                );
             }
         }
     }

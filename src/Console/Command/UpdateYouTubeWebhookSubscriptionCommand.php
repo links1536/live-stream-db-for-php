@@ -26,7 +26,7 @@ final class UpdateYouTubeWebhookSubscriptionCommand
         }
 
         try {
-          // アプリケーション層の更新処理を呼び出す
+            // アプリケーション層の更新処理を呼び出す
             $this->updateYouTubeWebhookSubscription->execute();
 
             return 0;

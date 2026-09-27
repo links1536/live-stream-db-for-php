@@ -19,7 +19,7 @@ final class JobLock
         LoggerInterface $logger,
     ) {
         $this->logger = new ContextLogger($logger, [
-           'operation' => 'database-lock',
+            'operation' => 'database-lock',
         ]);
     }
 
@@ -54,19 +54,17 @@ final class JobLock
             $this->logger->error(
                 'ロック取得に失敗',
                 [
-                  'lockName' => $this->lockName,
+                    'lockName' => $this->lockName,
                 ],
             );
-            throw new RuntimeException(
-                "Failed to acquire job lock: {$lockName}",
-            );
+            throw new RuntimeException("Failed to acquire job lock: {$lockName}");
         }
 
         if ((int)$result !== 1) {
             $this->logger->error(
                 'ロック取得に失敗',
                 [
-                  'lockName' => $this->lockName,
+                    'lockName' => $this->lockName,
                 ],
             );
             return false;
@@ -78,7 +76,7 @@ final class JobLock
         $this->logger->debug(
             'ロックを取得',
             [
-              'lockName' => $this->lockName,
+                'lockName' => $this->lockName,
             ],
         );
         return true;
@@ -107,7 +105,7 @@ final class JobLock
             $this->logger->error(
                 'ロック解放に失敗',
                 [
-                  'lockName' => $this->lockName,
+                    'lockName' => $this->lockName,
                 ],
             );
             throw new RuntimeException("Failed to release job lock: {$lockName}");
@@ -117,7 +115,7 @@ final class JobLock
             $this->logger->error(
                 'ロック解放に失敗',
                 [
-                  'lockName' => $this->lockName,
+                    'lockName' => $this->lockName,
                 ],
             );
             throw new RuntimeException("Job lock was not held by this connection: {$lockName}");
@@ -126,7 +124,7 @@ final class JobLock
         $this->logger->debug(
             'ロックを解放',
             [
-              'lockName' => $this->lockName,
+                'lockName' => $this->lockName,
             ],
         );
 

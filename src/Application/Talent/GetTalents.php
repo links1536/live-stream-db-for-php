@@ -20,16 +20,16 @@ final class GetTalents
 
     /**
      * @return array<int, array{
-    *     id: string,
-  *     name: string,
-    *     colorCode: string|null,
-  *     agencies: string[],
-  *     platformDisplayIds: array<int, array{
-    *         platform: string,
-    *         displayId: string,
-   *     }>,
-  * }>
-   */
+     *     id: string,
+     *     name: string,
+     *     colorCode: string|null,
+     *     agencies: string[],
+     *     platformDisplayIds: array<int, array{
+     *         platform: string,
+     *         displayId: string,
+     *     }>,
+     * }>
+     */
     public function execute(): array
     {
         // Talent[]

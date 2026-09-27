@@ -26,8 +26,8 @@ final class RefreshYouTubePlatformVideos
         LoggerInterface $logger,
     ) {
         $this->logger = new ContextLogger($logger, [
-           'platform' => 'youtube',
-           'operation' => 'platform-video-refresh',
+            'platform' => 'youtube',
+            'operation' => 'platform-video-refresh',
         ]);
     }
 
@@ -45,16 +45,16 @@ final class RefreshYouTubePlatformVideos
             $this->logger->debug(
                 '[YouTube 動画更新] 対象なし',
                 [
-                  'registeredVideoCount' => count($platformVideoIds),
+                    'registeredVideoCount' => count($platformVideoIds),
                     'updateTargetCount' => count($updateTargetIds),
                     'requestCount' => 0,
                 ],
             );
 
-              return;
+            return;
         }
 
-     // platform_user_idが判明しているものはまとめて取得
+        // platform_user_idが判明しているものはまとめて取得
         $chunks = array_chunk(
             $requestIds,
             self::MAX_CHANNEL_IDS_PER_REQUEST,
@@ -74,20 +74,20 @@ final class RefreshYouTubePlatformVideos
         $this->logger->debug(
             '[YouTube 動画更新] 一括開始',
             [
-              'requestCount' => count($platformVideoIds),
+                'requestCount' => count($platformVideoIds),
             ],
         );
 
         try {
             $videos = $this->youTubeDataApiClient->findVideosByIds($platformVideoIds);
         } catch (Throwable $e) {
-               $this->logger->error(
-                   '[YouTube 動画更新] 一括更新に失敗',
-                   [
-                   'requestCount' => count($platformVideoIds),
+            $this->logger->error(
+                '[YouTube 動画更新] 一括更新に失敗',
+                [
+                    'requestCount' => count($platformVideoIds),
                     'exception' => $e,
-                   ],
-               );
+                ],
+            );
             return;
         }
 
@@ -95,13 +95,13 @@ final class RefreshYouTubePlatformVideos
         $receivedIds = [];
 
         foreach ($platformVideoIds as $platformVideoId) {
-              $video = $videos[$platformVideoId] ?? null;
+            $video = $videos[$platformVideoId] ?? null;
 
             if ($video === null) {
                 $this->logger->debug(
                     '[YouTube 動画更新] API応答にありません',
                     [
-                    'videoId' => $platformVideoId,
+                        'videoId' => $platformVideoId,
                     ],
                 );
 
@@ -120,20 +120,20 @@ final class RefreshYouTubePlatformVideos
             } elseif ($video->getActualStartAt() !== null) {
                 $status = PlatformVideoStatus::Live;
             } elseif ($video->getScheduledStartAt() !== null) {
-                 $status = PlatformVideoStatus::Upcoming;
+                $status = PlatformVideoStatus::Upcoming;
             }
 
-             $this->logger->debug(
-                 '[YouTube 動画更新] 処理',
-                 [
-                  'videoId' => $video->getId(),
-                  'platformUserId' => $video->getChannelId(),
+            $this->logger->debug(
+                '[YouTube 動画更新] 処理',
+                [
+                    'videoId' => $video->getId(),
+                    'platformUserId' => $video->getChannelId(),
                     'status' => $status->name,
-                 'privacyStatus' => $privacyStatus->name,
-                 ],
-             );
+                    'privacyStatus' => $privacyStatus->name,
+                ],
+            );
 
-                $receivedIds[] = $video->getId();
+            $receivedIds[] = $video->getId();
             $platformVideos[] = new PlatformVideo(
                 platformId: PlatformId::YouTube,
                 videoId: $video->getId(),
@@ -156,7 +156,7 @@ final class RefreshYouTubePlatformVideos
         $this->logger->debug(
             '[YouTube 動画更新] 一括完了',
             [
-              'requestCount' => count($platformVideoIds),
+                'requestCount' => count($platformVideoIds),
                 'savedCount' => count($platformVideos),
                 'completedUpdateTargetCount' => count($receivedIds),
             ],
@@ -170,7 +170,7 @@ final class RefreshYouTubePlatformVideos
         return match ($privacyStatus) {
             'unlisted' => PrivacyStatus::Unlisted,
             'private' => PrivacyStatus::Private,
-              'public' => PrivacyStatus::Public,
+            'public' => PrivacyStatus::Public,
             default => $this->resolveUnknownPrivacyStatus($videoId, $privacyStatus),
         };
     }
@@ -182,8 +182,8 @@ final class RefreshYouTubePlatformVideos
         $this->logger->warning(
             '[YouTube 動画更新] 公開設定が未知です',
             [
-              'videoId' => $videoId,
-             'privacyStatus' => $privacyStatus,
+                'videoId' => $videoId,
+                'privacyStatus' => $privacyStatus,
             ],
         );
 

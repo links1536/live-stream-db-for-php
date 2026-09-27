@@ -25,8 +25,8 @@ final class VerifyYouTubeWebhookSubscription
         LoggerInterface $logger,
     ) {
         $this->logger = new ContextLogger($logger, [
-           'platform' => 'youtube',
-           'operation' => 'webhook-verify',
+            'platform' => 'youtube',
+            'operation' => 'webhook-verify',
         ]);
     }
 
