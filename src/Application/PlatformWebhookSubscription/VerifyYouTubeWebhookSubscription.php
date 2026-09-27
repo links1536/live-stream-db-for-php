@@ -13,6 +13,7 @@ use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
 use DateTimeImmutable;
 use DateTimeZone;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 
 // App\Application\PlatformWebhookSubscription\VerifyYouTubeWebhookSubscription
@@ -31,18 +32,18 @@ final class VerifyYouTubeWebhookSubscription
 
     private LoggerInterface $logger;
     /**
-     * @return Response
+     * @param array<string, mixed> $queryParameters
      */
-    public function execute(): Response
+    public function execute(array $queryParameters): ResponseInterface
     {
         // ==============================
         // 1. パラメーターチェック
         // ==============================
 
-        $mode = $_GET['hub_mode'] ?? null;
-        $topic = $_GET['hub_topic'] ?? null;
-        $challenge = $_GET['hub_challenge'] ?? null;
-        $leaseSeconds = $_GET['hub_lease_seconds'] ?? null;
+        $mode = $queryParameters['hub_mode'] ?? null;
+        $topic = $queryParameters['hub_topic'] ?? null;
+        $challenge = $queryParameters['hub_challenge'] ?? null;
+        $leaseSeconds = $queryParameters['hub_lease_seconds'] ?? null;
 
         if (
             !is_string($mode)
@@ -85,7 +86,7 @@ final class VerifyYouTubeWebhookSubscription
         // ==============================
 
         $verifyToken = $this->webhookConfig->getVerifyToken();
-        $requestVerifyToken = $_GET['hub_verify_token'] ?? null;
+        $requestVerifyToken = $queryParameters['hub_verify_token'] ?? null;
 
         $hasConfigToken = $verifyToken !== null;
         $hasRequestToken = $requestVerifyToken !== null;

@@ -6,7 +6,8 @@ namespace App\Http\Controller;
 
 use App\Application\PlatformWebhookSubscription\VerifyYouTubeWebhookSubscription;
 use App\Application\PlatformWebhookSubscription\ReceiveYouTubeWebhook;
-use App\Http\Response;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 final class YouTubeWebhookController
 {
@@ -16,13 +17,20 @@ final class YouTubeWebhookController
     ) {
     }
 
-    public function verify(): Response
+    public function verify(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->verifyWebhookSubscription->execute();
+        return $this->verifyWebhookSubscription->execute(
+            $request->getQueryParams(),
+        );
     }
 
-    public function receive(): Response
+    public function receive(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->receiveYouTubeWebhook->execute();
+        $signatureHeader = $request->getHeaderLine('X-Hub-Signature');
+
+        return $this->receiveYouTubeWebhook->execute(
+            $request->getBody()->getContents(),
+            $signatureHeader === '' ? null : $signatureHeader,
+        );
     }
 }

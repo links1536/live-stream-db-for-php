@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Http\Response;
 use App\Http\Router;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Nyholm\Psr7Server\ServerRequestCreator;
 use Psr\Container\ContainerInterface;
 
 try {
@@ -15,25 +17,16 @@ try {
 		Router::class,
 	);
 
-	$method = $_SERVER['REQUEST_METHOD']
-		?? 'GET';
+    $psr17Factory = new Psr17Factory();
+    $requestCreator = new ServerRequestCreator(
+        $psr17Factory,
+        $psr17Factory,
+        $psr17Factory,
+        $psr17Factory,
+    );
+    $request = $requestCreator->fromGlobals();
 
-	$requestUri = $_SERVER['REQUEST_URI']
-		?? '/';
-
-	$path = parse_url(
-		$requestUri,
-		PHP_URL_PATH,
-	);
-
-	if (!is_string($path)) {
-		$path = '/';
-	}
-
-	$response = $router->dispatch(
-		$method,
-		$path,
-	);
+    $response = $router->handle($request);
 } catch (Throwable $e) {
 	error_log(
 		(string)$e,
@@ -47,4 +40,12 @@ try {
 	);
 }
 
-$response->send();
+http_response_code($response->getStatusCode());
+
+foreach ($response->getHeaders() as $name => $values) {
+    foreach ($values as $value) {
+        header($name . ': ' . $value, false);
+    }
+}
+
+echo $response->getBody();

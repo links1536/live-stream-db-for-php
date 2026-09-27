@@ -8,49 +8,37 @@ use App\Application\PlatformWebhookSubscription\VerifyYouTubeWebhookSubscription
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
-use App\Http\Response;
 use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use ReflectionProperty;
 
 final class VerifyYouTubeWebhookSubscriptionTest extends TestCase
 {
-    protected function setUp(): void
-    {
-        $_GET = [];
-    }
-
-    protected function tearDown(): void
-    {
-        $_GET = [];
-    }
-
     public function testReturnsBadRequestWhenRequiredParametersAreMissing(): void
     {
         $repository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
         $repository->expects(self::never())->method('save');
 
-        $response = $this->createUseCase($repository)->execute();
+        $response = $this->createUseCase($repository)->execute([]);
 
-        self::assertSame(400, $this->responseStatusCode($response));
-        self::assertSame('', $this->responseBody($response));
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame('', (string) $response->getBody());
     }
 
     public function testReturnsForbiddenWhenVerifyTokenDoesNotMatch(): void
     {
-        $_GET = $this->validRequestParameters() + ['hub_verify_token' => 'invalid'];
         $repository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
         $repository->expects(self::never())->method('save');
 
-        $response = $this->createUseCase($repository, 'expected-token')->execute();
+        $response = $this->createUseCase($repository, 'expected-token')->execute(
+            $this->validRequestParameters() + ['hub_verify_token' => 'invalid'],
+        );
 
-        self::assertSame(403, $this->responseStatusCode($response));
+        self::assertSame(403, $response->getStatusCode());
     }
 
     public function testSavesSubscriptionAndReturnsChallenge(): void
     {
-        $_GET = $this->validRequestParameters() + ['hub_verify_token' => 'verify-token'];
         $repository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
 
         $repository->expects(self::once())
@@ -61,10 +49,12 @@ final class VerifyYouTubeWebhookSubscriptionTest extends TestCase
                 self::assertNotNull($subscription->getExpiresAt());
             });
 
-        $response = $this->createUseCase($repository, 'verify-token')->execute();
+        $response = $this->createUseCase($repository, 'verify-token')->execute(
+            $this->validRequestParameters() + ['hub_verify_token' => 'verify-token'],
+        );
 
-        self::assertSame(200, $this->responseStatusCode($response));
-        self::assertSame('challenge-value', $this->responseBody($response));
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('challenge-value', (string) $response->getBody());
     }
 
     private function createUseCase(
@@ -86,22 +76,5 @@ final class VerifyYouTubeWebhookSubscriptionTest extends TestCase
             'hub_challenge' => 'challenge-value',
             'hub_lease_seconds' => '86400',
         ];
-    }
-
-    private function responseStatusCode(Response $response): int
-    {
-        return $this->responseProperty($response, 'statusCode');
-    }
-
-    private function responseBody(Response $response): string
-    {
-        return $this->responseProperty($response, 'body');
-    }
-
-    private function responseProperty(Response $response, string $property): mixed
-    {
-        $reflectionProperty = new ReflectionProperty($response, $property);
-
-        return $reflectionProperty->getValue($response);
     }
 }

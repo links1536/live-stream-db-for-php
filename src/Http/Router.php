@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Http;
 
 use Psr\Container\ContainerInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 
-final class Router
+final class Router implements RequestHandlerInterface
 {
     /**
      * @var array<int, array{
@@ -46,11 +49,14 @@ final class Router
         ];
     }
 
-    public function dispatch(
-        string $method,
-        string $path,
-    ): Response {
-        $method = strtoupper($method);
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $method = strtoupper($request->getMethod());
+        $path = $request->getUri()->getPath();
+
+        if ($path === '') {
+            $path = '/';
+        }
         $allowedMethods = [];
 
         foreach ($this->routes as $route) {
@@ -90,12 +96,13 @@ final class Router
             }
 
             $response = $controller->{$action}(
+                $request,
                 ...$parameters,
             );
 
-            if (!$response instanceof Response) {
+            if (!$response instanceof ResponseInterface) {
                 throw new RuntimeException(
-                    'Route handler must return Response',
+                    'Route handler must return ResponseInterface',
                 );
             }
 

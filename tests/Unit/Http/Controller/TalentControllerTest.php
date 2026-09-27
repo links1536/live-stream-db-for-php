@@ -9,9 +9,8 @@ use App\Domain\Agency\AgencyRepositoryInterface;
 use App\Domain\Talent\Talent;
 use App\Domain\Talent\TalentRepositoryInterface;
 use App\Http\Controller\TalentController;
-use App\Http\Response;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 
 final class TalentControllerTest extends TestCase
 {
@@ -27,19 +26,12 @@ final class TalentControllerTest extends TestCase
 
         $controller = new TalentController(new GetTalents($talentRepository, $agencyRepository));
 
-        $response = $controller->index();
+        $response = $controller->index(new ServerRequest('GET', '/api/talents'));
 
-        self::assertSame(200, $this->responseProperty($response, 'statusCode'));
+        self::assertSame(200, $response->getStatusCode());
         self::assertSame(
             '{"talents":[{"id":"talent-a","name":"配信者A","colorCode":null,"agencies":[],"platformDisplayIds":[]}]}',
-            $this->responseProperty($response, 'body'),
+            (string) $response->getBody(),
         );
-    }
-
-    private function responseProperty(Response $response, string $property): mixed
-    {
-        $reflectionProperty = new ReflectionProperty($response, $property);
-
-        return $reflectionProperty->getValue($response);
     }
 }

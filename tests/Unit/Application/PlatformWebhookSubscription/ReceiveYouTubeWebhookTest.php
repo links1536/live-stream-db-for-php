@@ -8,45 +8,31 @@ use App\Application\PlatformWebhookSubscription\ReceiveYouTubeWebhook;
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTarget;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
-use App\Http\Response;
-use App\Infrastructure\Http\RequestBodyProviderInterface;
 use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
-use ReflectionProperty;
 
 final class ReceiveYouTubeWebhookTest extends TestCase
 {
-    protected function setUp(): void
-    {
-        $_SERVER = [];
-    }
-
-    protected function tearDown(): void
-    {
-        $_SERVER = [];
-    }
-
     public function testReturnsBadRequestForEmptyBody(): void
     {
         $repository = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
         $repository->expects(self::never())->method('save');
 
-        $response = $this->createUseCase('', $repository)->execute();
+        $response = $this->createUseCase($repository)->execute('', null);
 
-        self::assertSame(400, $this->responseStatusCode($response));
+        self::assertSame(400, $response->getStatusCode());
     }
 
     public function testReturnsForbiddenForInvalidSignature(): void
     {
         $body = $this->feed('video-1');
-        $_SERVER['HTTP_X_HUB_SIGNATURE'] = 'sha1=invalid';
         $repository = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
         $repository->expects(self::never())->method('save');
 
-        $response = $this->createUseCase($body, $repository, 'secret')->execute();
+        $response = $this->createUseCase($repository, 'secret')->execute($body, 'sha1=invalid');
 
-        self::assertSame(403, $this->responseStatusCode($response));
+        self::assertSame(403, $response->getStatusCode());
     }
 
     public function testReturnsBadRequestForInvalidXml(): void
@@ -54,15 +40,14 @@ final class ReceiveYouTubeWebhookTest extends TestCase
         $repository = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
         $repository->expects(self::never())->method('save');
 
-        $response = $this->createUseCase('<feed>', $repository)->execute();
+        $response = $this->createUseCase($repository)->execute('<feed>', null);
 
-        self::assertSame(400, $this->responseStatusCode($response));
+        self::assertSame(400, $response->getStatusCode());
     }
 
     public function testSavesSingleValidUpdate(): void
     {
         $body = $this->feed('video-1');
-        $_SERVER['HTTP_X_HUB_SIGNATURE'] = 'sha1=' . hash_hmac('sha1', $body, 'secret');
         $repository = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
         $repository->expects(self::once())
             ->method('save')
@@ -73,9 +58,12 @@ final class ReceiveYouTubeWebhookTest extends TestCase
             });
         $repository->expects(self::never())->method('saveAll');
 
-        $response = $this->createUseCase($body, $repository, 'secret')->execute();
+        $response = $this->createUseCase($repository, 'secret')->execute(
+            $body,
+            'sha1=' . hash_hmac('sha1', $body, 'secret'),
+        );
 
-        self::assertSame(200, $this->responseStatusCode($response));
+        self::assertSame(200, $response->getStatusCode());
     }
 
     public function testSavesMultipleValidUpdates(): void
@@ -92,23 +80,18 @@ final class ReceiveYouTubeWebhookTest extends TestCase
             });
         $repository->expects(self::never())->method('save');
 
-        $response = $this->createUseCase($body, $repository)->execute();
+        $response = $this->createUseCase($repository)->execute($body, null);
 
-        self::assertSame(200, $this->responseStatusCode($response));
+        self::assertSame(200, $response->getStatusCode());
     }
 
     private function createUseCase(
-        string $body,
         PlatformVideoUpdateTargetRepositoryInterface $repository,
         ?string $secret = null,
     ): ReceiveYouTubeWebhook {
-        $requestBodyProvider = $this->createMock(RequestBodyProviderInterface::class);
-        $requestBodyProvider->method('getBody')->willReturn($body);
-
         return new ReceiveYouTubeWebhook(
             new YouTubeWebhookConfig('https://example.com/webhook', 86_400, 3_600, null, $secret),
             $repository,
-            $requestBodyProvider,
             new NullLogger(),
         );
     }
@@ -127,10 +110,5 @@ final class ReceiveYouTubeWebhookTest extends TestCase
             . '<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015">'
             . implode('', $entries)
             . '</feed>';
-    }
-
-    private function responseStatusCode(Response $response): int
-    {
-        return (new ReflectionProperty($response, 'statusCode'))->getValue($response);
     }
 }

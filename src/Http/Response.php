@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use Nyholm\Psr7\Response as Psr7Response;
+use Psr\Http\Message\ResponseInterface;
+
 final class Response
 {
-    /**
-     * @param array<string, string> $headers
-     */
-    public function __construct(
-        private int $statusCode,
-        private string $body,
-        private array $headers = [],
-    ) {
+    private function __construct()
+    {
     }
 
     /**
@@ -23,7 +20,7 @@ final class Response
         mixed $data,
         int $statusCode = 200,
         array $headers = [],
-    ): self {
+    ): ResponseInterface {
         $body = json_encode(
             $data,
             JSON_UNESCAPED_UNICODE
@@ -31,13 +28,13 @@ final class Response
                 | JSON_THROW_ON_ERROR,
         );
 
-        return new self(
-            statusCode: $statusCode,
-            body: $body,
-            headers: [
+        return new Psr7Response(
+            $statusCode,
+            [
                 'Content-Type' => 'application/json; charset=utf-8',
                 ...$headers,
             ],
+            $body,
         );
     }
 
@@ -48,25 +45,14 @@ final class Response
         string $body,
         int $statusCode = 200,
         array $headers = [],
-    ): self {
-        return new self(
-            statusCode: $statusCode,
-            body: $body,
-            headers: [
+    ): ResponseInterface {
+        return new Psr7Response(
+            $statusCode,
+            [
                 'Content-Type' => 'text/plain; charset=utf-8',
                 ...$headers,
             ],
+            $body,
         );
-    }
-
-    public function send(): void
-    {
-        http_response_code($this->statusCode);
-
-        foreach ($this->headers as $name => $value) {
-            header($name . ': ' . $value);
-        }
-
-        echo $this->body;
     }
 }

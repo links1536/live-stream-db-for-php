@@ -6,17 +6,21 @@ namespace Tests\Unit\Http;
 
 use App\Http\Response;
 use App\Http\Router;
+use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
-use ReflectionProperty;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 final class RouterTest extends TestCase
 {
     public function testDispatchesRouteAndUrlDecodesPathParameter(): void
     {
         $controller = new class {
-            public function show(string $id): Response
-            {
+            public function show(
+                ServerRequestInterface $request,
+                string $id,
+            ): ResponseInterface {
                 return Response::text($id);
             }
         };
@@ -28,10 +32,10 @@ final class RouterTest extends TestCase
         $router = new Router($container);
         $router->add('GET', '/talents/{id}', [$controller::class, 'show']);
 
-        $response = $router->dispatch('get', '/talents/%E9%85%8D%E4%BF%A1%E8%80%85');
+        $response = $router->handle(new ServerRequest('get', '/talents/%E9%85%8D%E4%BF%A1%E8%80%85'));
 
-        self::assertSame(200, $this->responseProperty($response, 'statusCode'));
-        self::assertSame('配信者', $this->responseProperty($response, 'body'));
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('配信者', (string) $response->getBody());
     }
 
     public function testReturnsMethodNotAllowedWithAllowHeader(): void
@@ -39,32 +43,26 @@ final class RouterTest extends TestCase
         $router = new Router($this->createMock(ContainerInterface::class));
         $router->add('GET', '/talents', [self::class, 'unusedAction']);
 
-        $response = $router->dispatch('POST', '/talents');
+        $response = $router->handle(new ServerRequest('POST', '/talents'));
 
-        self::assertSame(405, $this->responseProperty($response, 'statusCode'));
-        self::assertSame('{"error":"Method Not Allowed"}', $this->responseProperty($response, 'body'));
-        self::assertSame(['Content-Type' => 'application/json; charset=utf-8', 'Allow' => 'GET'], $this->responseProperty($response, 'headers'));
+        self::assertSame(405, $response->getStatusCode());
+        self::assertSame('{"error":"Method Not Allowed"}', (string) $response->getBody());
+        self::assertSame('application/json; charset=utf-8', $response->getHeaderLine('Content-Type'));
+        self::assertSame('GET', $response->getHeaderLine('Allow'));
     }
 
     public function testReturnsNotFoundWhenNoRouteMatches(): void
     {
         $router = new Router($this->createMock(ContainerInterface::class));
 
-        $response = $router->dispatch('GET', '/missing');
+        $response = $router->handle(new ServerRequest('GET', '/missing'));
 
-        self::assertSame(404, $this->responseProperty($response, 'statusCode'));
-        self::assertSame('{"error":"Not Found"}', $this->responseProperty($response, 'body'));
+        self::assertSame(404, $response->getStatusCode());
+        self::assertSame('{"error":"Not Found"}', (string) $response->getBody());
     }
 
-    public function unusedAction(): Response
+    public function unusedAction(ServerRequestInterface $request): ResponseInterface
     {
         return Response::text('');
-    }
-
-    private function responseProperty(Response $response, string $property): mixed
-    {
-        $reflectionProperty = new ReflectionProperty($response, $property);
-
-        return $reflectionProperty->getValue($response);
     }
 }

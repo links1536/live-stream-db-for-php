@@ -9,9 +9,9 @@ use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTarget;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Infrastructure\Database\DatabaseDateTime;
-use App\Infrastructure\Http\RequestBodyProviderInterface;
 use App\Infrastructure\Logging\ContextLogger;
 use App\Http\Response;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use DateTimeImmutable;
 use SimpleXMLElement;
@@ -22,7 +22,6 @@ final class ReceiveYouTubeWebhook
     public function __construct(
         private YouTubeWebhookConfig $webhookConfig,
         private PlatformVideoUpdateTargetRepositoryInterface $platformVideoUpdateTargetRepository,
-        private RequestBodyProviderInterface $requestBodyProvider,
         LoggerInterface $logger,
     ) {
         $this->logger = new ContextLogger($logger, [
@@ -33,18 +32,16 @@ final class ReceiveYouTubeWebhook
 
     private LoggerInterface $logger;
 
-    /**
-     * @return Response
-     */
-    public function execute(): Response
-    {
+    public function execute(
+        string $rawBody,
+        ?string $signatureHeader,
+    ): ResponseInterface {
         // ==============================
         // 1. 通知受信（POST）
         // ==============================
 
         // 生データ取得（※署名検証のため加工禁止）
-        $rawBody = $this->requestBodyProvider->getBody();
-        if ($rawBody === false || $rawBody === '') {
+        if ($rawBody === '') {
             return Response::text('', 400);
         }
 
@@ -53,8 +50,6 @@ final class ReceiveYouTubeWebhook
         // ------------------------------
 
         $webhookSecret = $this->webhookConfig->getSecret();
-        $signatureHeader = $_SERVER['HTTP_X_HUB_SIGNATURE'] ?? null;
-
         $hasWebhookSecret = $webhookSecret !== null;
         $hasSignatureHeader = $signatureHeader !== null;
 

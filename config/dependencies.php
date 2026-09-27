@@ -10,8 +10,6 @@ use Psr\Container\ContainerInterface;
 use App\Infrastructure\Database\Connection;
 use App\Infrastructure\Http\CurlHttpClient;
 use App\Infrastructure\Http\HttpClientInterface;
-use App\Infrastructure\Http\PhpInputRequestBodyProvider;
-use App\Infrastructure\Http\RequestBodyProviderInterface;
 use App\Infrastructure\Lock\JobLock;
 use App\Infrastructure\Logging\LoggerFactory;
 use Psr\Log\LoggerInterface;
@@ -151,10 +149,6 @@ return [
 
 	HttpClientInterface::class => autowire(
 		CurlHttpClient::class,
-	),
-
-	RequestBodyProviderInterface::class => autowire(
-		PhpInputRequestBodyProvider::class,
 	),
 
 	JobLock::class => autowire(
