@@ -62,7 +62,14 @@ final class VerifyYouTubeWebhookSubscriptionTest extends TestCase
         ?string $verifyToken = null,
     ): VerifyYouTubeWebhookSubscription {
         return new VerifyYouTubeWebhookSubscription(
-            new YouTubeWebhookConfig('https://example.com/webhooks/youtube', 86400, 3600, $verifyToken, null),
+            new YouTubeWebhookConfig(
+                'https://hub.example.com/subscribe',
+                'https://example.com/webhooks/youtube',
+                86400,
+                3600,
+                $verifyToken,
+                null,
+            ),
             $repository,
             new NullLogger(),
         );

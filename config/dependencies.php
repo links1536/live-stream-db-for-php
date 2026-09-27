@@ -134,6 +134,7 @@ return [
 			};
 
 			return new YouTubeWebhookConfig(
+				hubUrl: $getRequiredEnv('YOUTUBE_WEBSUB_HUB_URL'),
 				callbackUrl: $getRequiredEnv('YOUTUBE_WEBHOOK_CALLBACK_URL'),
 				leaseSeconds: (int)$getRequiredEnv('YOUTUBE_WEBHOOK_LEASE_SECONDS'),
 				renewBeforeSeconds: (int)$getRequiredEnv('YOUTUBE_WEBHOOK_RENEW_BEFORE_SECONDS'),

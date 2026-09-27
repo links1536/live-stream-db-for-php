@@ -9,12 +9,17 @@ use InvalidArgumentException;
 final class YouTubeWebhookConfig
 {
     public function __construct(
+        private string $hubUrl,
         private string $callbackUrl,
         private int $leaseSeconds,
         private int $renewBeforeSeconds,
         private ?string $verifyToken,
         private ?string $secret,
     ) {
+        if ($this->hubUrl === '') {
+            throw new InvalidArgumentException('YouTube WebSub Hub URL is empty');
+        }
+
         if ($this->callbackUrl === '') {
             throw new InvalidArgumentException('YouTube Webhook callback URL is empty');
         }
@@ -28,6 +33,11 @@ final class YouTubeWebhookConfig
         }
 
         // Verify Token と Secret はオプション
+    }
+
+    public function getHubUrl(): string
+    {
+        return $this->hubUrl;
     }
 
     public function getCallbackUrl(): string

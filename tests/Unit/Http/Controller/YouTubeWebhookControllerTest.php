@@ -81,6 +81,7 @@ final class YouTubeWebhookControllerTest extends TestCase
         ?string $secret = null,
     ): YouTubeWebhookController {
         $config = new YouTubeWebhookConfig(
+            'https://hub.example.com/subscribe',
             'https://example.com/webhook',
             86_400,
             3_600,

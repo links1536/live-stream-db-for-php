@@ -33,6 +33,7 @@ final class UpdateYouTubeWebhookSubscriptionsTest extends TestCase
             ));
 
         $config = new YouTubeWebhookConfig(
+            hubUrl: 'https://hub.example.com/subscribe',
             callbackUrl: 'https://example.com/webhook',
             leaseSeconds: 86_400,
             renewBeforeSeconds: 3_600,
@@ -69,6 +70,7 @@ final class UpdateYouTubeWebhookSubscriptionsTest extends TestCase
     private function config(): YouTubeWebhookConfig
     {
         return new YouTubeWebhookConfig(
+            hubUrl: 'https://hub.example.com/subscribe',
             callbackUrl: 'https://example.com/webhook',
             leaseSeconds: 86_400,
             renewBeforeSeconds: 3_600,

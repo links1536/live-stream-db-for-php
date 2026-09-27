@@ -22,7 +22,7 @@ final class YouTubeWebSubClientTest extends TestCase
             ->willReturnCallback(static function (string $url, string $body, array $headers): HttpResponse {
                 parse_str($body, $parameters);
 
-                self::assertSame('http://host.docker.internal:8081/subscribe', $url);
+                self::assertSame('https://hub.example.com/subscribe', $url);
                 self::assertSame('https://example.com/webhook', $parameters['hub_callback']);
                 self::assertSame('subscribe', $parameters['hub_mode']);
                 self::assertSame('https://www.youtube.com/feeds/videos.xml?channel_id=channel-1', $parameters['hub_topic']);
@@ -64,7 +64,14 @@ final class YouTubeWebSubClientTest extends TestCase
     private function createClient(HttpClientInterface $httpClient): YouTubeWebSubClient
     {
         return new YouTubeWebSubClient(
-            new YouTubeWebhookConfig('https://example.com/webhook', 86_400, 3_600, 'verify-token', 'secret'),
+            new YouTubeWebhookConfig(
+                'https://hub.example.com/subscribe',
+                'https://example.com/webhook',
+                86_400,
+                3_600,
+                'verify-token',
+                'secret',
+            ),
             $httpClient,
             new NullLogger(),
         );

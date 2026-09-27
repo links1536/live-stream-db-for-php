@@ -11,9 +11,6 @@ use RuntimeException;
 
 final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
 {
-    //private const string HUB_URL = 'https://pubsubhubbub.appspot.com/subscribe';
-    private const string HUB_URL = 'http://host.docker.internal:8081/subscribe';
-
     private const string TOPIC_URL = 'https://www.youtube.com/feeds/videos.xml';
 
     public function __construct(
@@ -67,7 +64,7 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
 
         try {
             $httpResponse = $this->httpClient->post(
-                self::HUB_URL,
+                $this->config->getHubUrl(),
                 $requestBody,
                 [
                   'Content-Type: application/x-www-form-urlencoded',
