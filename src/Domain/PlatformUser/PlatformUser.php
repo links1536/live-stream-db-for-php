@@ -14,7 +14,7 @@ final class PlatformUser
         private string $talentId,
         private string $displayId,
         private string $name,
-        private string $iconUrl,
+        private ?string $iconUrl,
     ) {
     }
 
@@ -43,7 +43,7 @@ final class PlatformUser
         return $this->name;
     }
 
-    public function getIconUrl(): string
+    public function getIconUrl(): ?string
     {
         return $this->iconUrl;
     }

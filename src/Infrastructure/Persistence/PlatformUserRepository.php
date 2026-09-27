@@ -199,7 +199,7 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
      *     talent_id : string,
      *     display_id : string,
      *     name : string,
-     *     icon_url : string,
+     *     icon_url : string | null,
      * } $row
      */
     private function mapToEntity(array $row): PlatformUser
@@ -210,7 +210,7 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
             talentId: (string)$row['talent_id'],
             displayId: (string)$row['display_id'],
             name: (string)$row['name'],
-            iconUrl: (string)$row['icon_url'],
+            iconUrl: $row['icon_url'] === null ? null : (string)$row['icon_url'],
         );
     }
 }

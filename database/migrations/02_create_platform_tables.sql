@@ -14,7 +14,7 @@ CREATE TABLE platform_users (
 		COLLATE utf8mb4_bin
 		NOT NULL,
 	name VARCHAR(255) NOT NULL,
-	icon_url VARCHAR(2048) NOT NULL,
+	icon_url VARCHAR(2048) NULL,
 
 	PRIMARY KEY (platform_id, platform_user_id),
 	INDEX idx_platform_users_talent_id (talent_id),

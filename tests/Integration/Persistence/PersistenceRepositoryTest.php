@@ -60,18 +60,24 @@ final class PersistenceRepositoryTest extends TestCase
         );
 
         $repository->save($user);
+
+        $found = $repository->find(PlatformId::YouTube, 'channel-1');
+        self::assertNotNull($found);
+        self::assertSame('https://example.com/initial.png', $found->getIconUrl());
+
         $repository->save(new PlatformUser(
             PlatformId::YouTube,
             'channel-1',
             'talent-1',
             '@channel',
             '更新後名称',
-            'https://example.com/updated.png',
+            null,
         ));
 
         $found = $repository->find(PlatformId::YouTube, 'channel-1');
         self::assertNotNull($found);
         self::assertSame('更新後名称', $found->getName());
+        self::assertNull($found->getIconUrl());
         self::assertSame(['channel-1'], array_map(
             static fn (PlatformUser $platformUser): string => $platformUser->getPlatformUserId(),
             $repository->findAllByTalentId('talent-1'),

@@ -1,0 +1,2 @@
+ALTER TABLE platform_users
+	MODIFY COLUMN icon_url VARCHAR(2048) NULL;
