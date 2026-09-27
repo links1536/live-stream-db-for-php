@@ -26,6 +26,7 @@ use App\Infrastructure\Platform\YouTube\YouTubeWebSubClientInterface;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingApiClient;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingApiClientInterface;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingAccessTokenProvider;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingApiRequestExecutor;
 
 //==========================================
 // DI用のリポジトリインポート
@@ -135,8 +136,26 @@ return [
 		static function (
 			HttpClientInterface $httpClient,
 			LoggerInterface $logger,
+			TwitCastingApiRequestExecutor $requestExecutor,
 		) use ($getRequiredEnv): TwitCastingApiClient {
 			return new TwitCastingApiClient(
+				accessTokenProvider: TwitCastingAccessTokenProvider::fromClientCredentials(
+					$getRequiredEnv('TWITCASTING_CLIENT_ID'),
+					$getRequiredEnv('TWITCASTING_CLIENT_SECRET'),
+				),
+				httpClient: $httpClient,
+				logger: $logger,
+				requestExecutor: $requestExecutor,
+			);
+		},
+	),
+
+	TwitCastingApiRequestExecutor::class => factory(
+		static function (
+			HttpClientInterface $httpClient,
+			LoggerInterface $logger,
+		) use ($getRequiredEnv): TwitCastingApiRequestExecutor {
+			return new TwitCastingApiRequestExecutor(
 				accessTokenProvider: TwitCastingAccessTokenProvider::fromClientCredentials(
 					$getRequiredEnv('TWITCASTING_CLIENT_ID'),
 					$getRequiredEnv('TWITCASTING_CLIENT_SECRET'),

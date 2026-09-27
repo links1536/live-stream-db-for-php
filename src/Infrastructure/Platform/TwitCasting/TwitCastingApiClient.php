@@ -20,6 +20,7 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
         private TwitCastingAccessTokenProvider $accessTokenProvider,
         private HttpClientInterface $httpClient,
         LoggerInterface $logger,
+        private TwitCastingApiRequestExecutor $requestExecutor,
     ) {
         $this->logger = new ContextLogger(
             $logger,
@@ -44,7 +45,7 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
 
     private function findUserById(string $id): ?TwitCastingUser
     {
-        $response = $this->get(
+        $response = $this->requestExecutor->get(
             '/users/' . rawurlencode($id),
         );
 
@@ -59,7 +60,7 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
 
     public function findVideoById(string $videoId): ?TwitCastingMovie
     {
-        $response = $this->get(
+        $response = $this->requestExecutor->get(
             '/movies/' . $videoId,
         );
 
@@ -77,7 +78,7 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
      */
     public function findVideosByUserId(string $userId): array
     {
-        $response = $this->get(
+        $response = $this->requestExecutor->get(
             '/users/' . rawurlencode($userId) . '/movies',
         );
 
@@ -85,153 +86,14 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
 
         if (!is_array($movies)) {
             throw new RuntimeException(
-                'TwitCasting動画一覧のレスポンス形式が不正です',
+                'TwitCasting動画一覧のレスポンス形式が不正です'
             );
-        }
-
-        if ($movies === null) {
-            return [];
         }
 
         return array_map(
             fn (array $movie): TwitCastingMovie => $this->mapToMovie($movie),
             $movies,
         );
-    }
-
-    /**
-     * @param array<string, string | int> $parameters
-     * @return array<string, mixed>
-     */
-    private function get(
-        string $path,
-        array $parameters = [],
-    ): array {
-        $startedAt = hrtime(true);
-
-        $this->logger->debug(
-            '[TwitCasting API] リクエスト開始',
-            [
-                'path' => $path,
-            ],
-        );
-
-        $url = self::BASE_URL . $path;
-
-        // リクエストによってクエリを使うかどうかが変わる
-        if ($parameters !== []) {
-            $url = $url . '?' . http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
-        }
-
-        try {
-            $httpResponse = $this->httpClient->get(
-                $url,
-                [
-                    'Accept: application/json',
-                    'X-Api-Version: 2.0',
-                    'Authorization: ' . $this->accessTokenProvider->getAuthorization(),
-                ],
-            );
-        } catch (\Throwable $e) {
-                $durationMs = (hrtime(true) - $startedAt) / 1_000_000;
-
-            $this->logger->warning(
-                '[TwitCasting API] リクエスト失敗',
-                [
-                    'path' => $path,
-                    'durationMs' => $durationMs,
-                    'errorMessage' => $e->getMessage(),
-                ],
-            );
-
-            throw new RuntimeException(
-                sprintf(
-                    'TwitCasting APIへのリクエストに失敗しました: %s',
-                    $e->getMessage(),
-                ),
-                previous: $e,
-            );
-        }
-
-        $responseBody = $httpResponse->getBody();
-        $statusCode = $httpResponse->getStatusCode();
-        $durationMs = (hrtime(true) - $startedAt) / 1_000_000;
-
-        $this->logger->debug(
-            '[TwitCasting API] レスポンス受信',
-            [
-                'path' => $path,
-                'statusCode' => $statusCode,
-                'durationMs' => $durationMs,
-                'responseLength' => strlen($responseBody),
-            ],
-        );
-
-        try {
-            $response = json_decode($responseBody, true, flags: JSON_THROW_ON_ERROR);
-        } catch (JsonException $e) {
-                $this->logger->warning(
-                    '[TwitCasting API] JSON以外のレスポンスを受信',
-                    [
-                        'path' => $path,
-                        'statusCode' => $statusCode,
-                    ],
-                );
-
-            throw new RuntimeException('TwitCasting APIのレスポンスをJSONとして解析できませんでした', previous: $e);
-        }
-
-        if (!is_array($response)) {
-            $this->logger->warning(
-                '[TwitCasting API] レスポンス形式が不正',
-                [
-                    'path' => $path,
-                    'statusCode' => $statusCode,
-                ],
-            );
-
-            throw new RuntimeException('TwitCasting APIから不正なレスポンスが返されました');
-        }
-
-        if ($statusCode < 200 || $statusCode >= 300) {
-            $errorCode = $response['error']['code'] ?? null;
-            $errorMessage = $response['error']['message'] ?? null;
-
-            if (!is_string($errorCode) && !is_string($errorMessage)) {
-                $errorCode = 'Unkown Code';
-                $errorMessage = 'Unknown error';
-            }
-
-            $this->logger->warning(
-                '[TwitCasting API] エラーレスポンスを受信',
-                [
-                    'path' => $path,
-                    'statusCode' => $statusCode,
-                    'errorCode' => $errorCode,
-                    'errorMessage' => $errorMessage,
-                ],
-            );
-
-            throw new RuntimeException(
-                sprintf(
-                    'TwitCasting APIからエラーが返されました HTTP %d: (%s) %s',
-                    $statusCode,
-                    $errorCode,
-                    $errorMessage,
-                ),
-            );
-        }
-
-        $this->logger->debug(
-            '[TwitCasting API] リクエスト成功',
-            [
-                'path' => $path,
-                'statusCode' => $statusCode,
-                'durationMs' => $durationMs,
-            ],
-        );
-
-        return $response;
     }
 
     /**
