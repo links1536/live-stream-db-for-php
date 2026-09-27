@@ -211,10 +211,10 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
             'platform_user_id' => $video->getPlatformUserId(),
             'title' => $video->getTitle(),
             'thumbnail_url' => $video->getThumbnailUrl(),
-			'status' => $video->getStatus()->value,
-			'privacy_status' => $video->getPrivacyStatus()->value,
-			'is_require_passphrase' => $video->getIsRequirePassPhrase() ? 1 : 0,
-			'published_at' => DatabaseDateTime::formatNullable($video->getPublishedAt()),
+            'status' => $video->getStatus()->value,
+            'privacy_status' => $video->getPrivacyStatus()->value,
+            'is_require_passphrase' => $video->getIsRequirePassPhrase() ? 1 : 0,
+            'published_at' => DatabaseDateTime::formatNullable($video->getPublishedAt()),
             'scheduled_start_at' => DatabaseDateTime::formatNullable($video->getScheduledStartAt()),
             'actual_start_at' => DatabaseDateTime::formatNullable($video->getActualStartAt()),
             'actual_end_at' => DatabaseDateTime::formatNullable($video->getActualEndAt()),
@@ -233,7 +233,7 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
         $pdo = $this->connection->getConnection();
 
         // (?, ?, ?...) を繰り返す形でつくる
-		$placeholders = implode(', ', array_fill(0, count($videos), '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'));
+        $placeholders = implode(', ', array_fill(0, count($videos), '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'));
 
         // INSERT INTO は新規追加
         // ON DUPLICATE KEY は主キーの競合
@@ -277,10 +277,10 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
             $params[] = $video->getPlatformUserId();
             $params[] = $video->getTitle();
             $params[] = $video->getThumbnailUrl();
-			$params[] = $video->getStatus()->value;
-			$params[] = $video->getPrivacyStatus()->value;
-			$params[] = $video->getIsRequirePassPhrase() ? 1 : 0;
-			$params[] = DatabaseDateTime::formatNullable($video->getPublishedAt());
+            $params[] = $video->getStatus()->value;
+            $params[] = $video->getPrivacyStatus()->value;
+            $params[] = $video->getIsRequirePassPhrase() ? 1 : 0;
+            $params[] = DatabaseDateTime::formatNullable($video->getPublishedAt());
             $params[] = DatabaseDateTime::formatNullable($video->getScheduledStartAt());
             $params[] = DatabaseDateTime::formatNullable($video->getActualStartAt());
             $params[] = DatabaseDateTime::formatNullable($video->getActualEndAt());
@@ -340,10 +340,10 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
      *     platform_user_id : string,
      *     title : string,
      *     thumbnail_url : string,
-	 *     status : int,
-	 *     privacy_status : int,
-	 *     is_require_passphrase : int,
-	 *     published_at : string | null,
+     *     status : int,
+     *     privacy_status : int,
+     *     is_require_passphrase : int,
+     *     published_at : string | null,
      *     scheduled_start_at : string | null,
      *     actual_start_at : string | null,
      *     actual_end_at : string | null,
@@ -357,10 +357,10 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
             platformUserId: (string)$row['platform_user_id'],
             title: (string)$row['title'],
             thumbnailUrl: (string)$row['thumbnail_url'],
-			status: PlatformVideoStatus::from((int)$row['status']),
-			privacyStatus: PrivacyStatus::from((int)$row['privacy_status']),
-			isRequirePassPhrase: (bool)$row['is_require_passphrase'],
-			publishedAt: DatabaseDateTime::parseNullable($row['published_at']),
+            status: PlatformVideoStatus::from((int)$row['status']),
+            privacyStatus: PrivacyStatus::from((int)$row['privacy_status']),
+            isRequirePassPhrase: (bool)$row['is_require_passphrase'],
+            publishedAt: DatabaseDateTime::parseNullable($row['published_at']),
             scheduledStartAt: DatabaseDateTime::parseNullable($row['scheduled_start_at']),
             actualStartAt: DatabaseDateTime::parseNullable($row['actual_start_at']),
             actualEndAt: DatabaseDateTime::parseNullable($row['actual_end_at']),

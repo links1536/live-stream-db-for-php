@@ -129,7 +129,7 @@ final class RefreshTwitCastingPlatformVideos
 
         $this->updatePlatformVideos($movies);
     }
-    
+
     /**
      * @param TwitCastingMovie[] $movies
      */
@@ -139,7 +139,6 @@ final class RefreshTwitCastingPlatformVideos
         $receivedIds = [];
 
         foreach ($movies as $movie) {
-
             $status = PlatformVideoStatus::LiveEnded;
 
             $privacyStatus = $this->resolvePrivacyStatus(
@@ -207,9 +206,10 @@ final class RefreshTwitCastingPlatformVideos
                 return PrivacyStatus::Private;
             }
         }
-        
-        if ($movie->getIsMembership()) 
+
+        if ($movie->getIsMembership()) {
             return PrivacyStatus::MembershipOnly;
+        }
 
         return PrivacyStatus::Public;
     }

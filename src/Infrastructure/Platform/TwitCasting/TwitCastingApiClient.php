@@ -31,7 +31,7 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
     }
 
     private LoggerInterface $logger;
-    
+
     public function findUserByUserId(string $userId): ?TwitCastingUser
     {
         return $this->findUserById($userId);
@@ -42,7 +42,7 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
         return $this->findUserById($screenId);
     }
 
-    private function findUserById(string $id) : ?TwitCastingUser
+    private function findUserById(string $id): ?TwitCastingUser
     {
         $response = $this->get(
             '/users/' . rawurlencode($id),
@@ -112,7 +112,7 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
         $this->logger->debug(
             '[TwitCasting API] リクエスト開始',
             [
-              'path' => $path,
+                'path' => $path,
             ],
         );
 
@@ -133,14 +133,14 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
                 ],
             );
         } catch (\Throwable $e) {
-                  $durationMs = (hrtime(true) - $startedAt) / 1_000_000;
+                $durationMs = (hrtime(true) - $startedAt) / 1_000_000;
 
             $this->logger->warning(
                 '[TwitCasting API] リクエスト失敗',
                 [
-                  'path' => $path,
-                   'durationMs' => $durationMs,
-                   'errorMessage' => $e->getMessage(),
+                    'path' => $path,
+                    'durationMs' => $durationMs,
+                    'errorMessage' => $e->getMessage(),
                 ],
             );
 
@@ -160,23 +160,23 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
         $this->logger->debug(
             '[TwitCasting API] レスポンス受信',
             [
-              'path' => $path,
-               'statusCode' => $statusCode,
-               'durationMs' => $durationMs,
-               'responseLength' => strlen($responseBody),
+                'path' => $path,
+                'statusCode' => $statusCode,
+                'durationMs' => $durationMs,
+                'responseLength' => strlen($responseBody),
             ],
         );
 
         try {
             $response = json_decode($responseBody, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-                   $this->logger->warning(
-                       '[TwitCasting API] JSON以外のレスポンスを受信',
-                       [
-                       'path' => $path,
-                       'statusCode' => $statusCode,
-                       ],
-                   );
+                $this->logger->warning(
+                    '[TwitCasting API] JSON以外のレスポンスを受信',
+                    [
+                        'path' => $path,
+                        'statusCode' => $statusCode,
+                    ],
+                );
 
             throw new RuntimeException('TwitCasting APIのレスポンスをJSONとして解析できませんでした', previous: $e);
         }
@@ -185,9 +185,9 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
             $this->logger->warning(
                 '[TwitCasting API] レスポンス形式が不正',
                 [
-                  'path' => $path,
-                   'statusCode' => $statusCode,
-                  ],
+                    'path' => $path,
+                    'statusCode' => $statusCode,
+                ],
             );
 
             throw new RuntimeException('TwitCasting APIから不正なレスポンスが返されました');
@@ -205,10 +205,10 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
             $this->logger->warning(
                 '[TwitCasting API] エラーレスポンスを受信',
                 [
-                  'path' => $path,
-                   'statusCode' => $statusCode,
-                   'errorCode' => $errorCode,
-                   'errorMessage' => $errorMessage,
+                    'path' => $path,
+                    'statusCode' => $statusCode,
+                    'errorCode' => $errorCode,
+                    'errorMessage' => $errorMessage,
                 ],
             );
 
@@ -225,9 +225,9 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
         $this->logger->debug(
             '[TwitCasting API] リクエスト成功',
             [
-              'path' => $path,
-               'statusCode' => $statusCode,
-               'durationMs' => $durationMs,
+                'path' => $path,
+                'statusCode' => $statusCode,
+                'durationMs' => $durationMs,
             ],
         );
 
@@ -329,5 +329,4 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
             isMembership: $isMembership,
         );
     }
-
 }
