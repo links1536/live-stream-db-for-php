@@ -111,7 +111,7 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
     /**
      * @return string[]
      */
-    public function findPlatformUserIdsBySubscriptionRequired(PlatformId $platformId, DateTimeImmutable $datetime): array
+    public function findPlatformUserIdsBySubscriptionRequired(PlatformId $platformId, ?DateTimeImmutable $datetime): array
     {
         $pdo = $this->connection->getConnection();
 
@@ -134,7 +134,7 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
         // 実際の値をバインドして実行
         $stmt->execute([
             'platform_id' => $platformId->value,
-            'datetime' => DatabaseDateTime::format($datetime),
+            'datetime' => $datetime === null ? null : DatabaseDateTime::format($datetime),
         ]);
 
         // 結果を取得

@@ -27,7 +27,7 @@ interface PlatformWebhookSubscriptionRepositoryInterface
     /**
      * @return string[]
      */
-    public function findPlatformUserIdsBySubscriptionRequired(PlatformId $platformId, DateTimeImmutable $datetime): array;
+    public function findPlatformUserIdsBySubscriptionRequired(PlatformId $platformId, ?DateTimeImmutable $datetime): array;
 
     /**
      * @return PlatformWebhookSubscription[]
