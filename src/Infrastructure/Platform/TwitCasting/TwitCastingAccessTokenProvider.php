@@ -13,7 +13,7 @@ final class TwitCastingAccessTokenProvider
 
     public static function fromAccessToken(
         string $token,
-    ) {
+    ): TwitCastingAccessTokenProvider {
         return new self(
             'Bearer ' . $token,
         );
@@ -22,7 +22,7 @@ final class TwitCastingAccessTokenProvider
     public static function fromClientCredentials(
         string $clientId,
         string $clientSecret,
-    ) {
+    ): TwitCastingAccessTokenProvider {
         $credentials = $clientId . ':' . $clientSecret;
         return new self(
             'Basic ' . base64_encode($credentials),
