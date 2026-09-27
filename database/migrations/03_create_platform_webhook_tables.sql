@@ -18,7 +18,7 @@ CREATE TABLE platform_webhook_subscriptions (
 		REFERENCES platform_users (platform_id, platform_user_id)
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
-  COLLATE=utf8mb4_0900_ai_ci;
+  COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE platform_video_update_targets (
 	platform_id INT UNSIGNED NOT NULL,
@@ -35,4 +35,4 @@ CREATE TABLE platform_video_update_targets (
 	)
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
-  COLLATE=utf8mb4_0900_ai_ci;
+  COLLATE=utf8mb4_unicode_ci;

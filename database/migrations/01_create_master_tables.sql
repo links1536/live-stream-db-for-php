@@ -9,7 +9,7 @@ CREATE TABLE talents (
 	PRIMARY KEY (id)
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
-  COLLATE=utf8mb4_0900_ai_ci;
+  COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE agencies (
 	id VARCHAR(255)
@@ -22,7 +22,7 @@ CREATE TABLE agencies (
 	PRIMARY KEY (id)
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
-  COLLATE=utf8mb4_0900_ai_ci;
+  COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE agency_talents (
 	agency_id VARCHAR(255)
@@ -66,4 +66,4 @@ CREATE TABLE talent_platform_display_ids (
 		REFERENCES talents (id)
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
-  COLLATE=utf8mb4_0900_ai_ci;
+  COLLATE=utf8mb4_unicode_ci;

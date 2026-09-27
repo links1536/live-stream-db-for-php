@@ -24,7 +24,7 @@ CREATE TABLE platform_users (
 		REFERENCES talents (id)
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
-  COLLATE=utf8mb4_0900_ai_ci;
+  COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE platform_videos (
 	platform_id INT UNSIGNED NOT NULL,
@@ -57,4 +57,4 @@ CREATE TABLE platform_videos (
 		REFERENCES platform_users (platform_id, platform_user_id)
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
-  COLLATE=utf8mb4_0900_ai_ci;
+  COLLATE=utf8mb4_unicode_ci;

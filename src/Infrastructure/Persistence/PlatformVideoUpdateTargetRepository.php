@@ -125,9 +125,9 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
 					video_id,
 					detected_at
 				)
-				VALUES %s AS new
+				VALUES %s
 				ON DUPLICATE KEY UPDATE
-					detected_at = GREATEST(platform_video_update_targets.detected_at, new.detected_at)',
+					detected_at = GREATEST(platform_video_update_targets.detected_at, VALUES(detected_at))',
                 $placeholders
             )
         );

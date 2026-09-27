@@ -254,18 +254,18 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
 					actual_start_at,
 					actual_end_at
 				)
-				VALUES %s AS new
+				VALUES %s
 				ON DUPLICATE KEY UPDATE
-					platform_user_id = new.platform_user_id,
-					title = new.title,
-					thumbnail_url = new.thumbnail_url,
-					status = new.status,
-					privacy_status = new.privacy_status,
-					is_require_passphrase = new.is_require_passphrase,
-					published_at = new.published_at,
-					scheduled_start_at = new.scheduled_start_at,
-					actual_start_at = new.actual_start_at,
-					actual_end_at = new.actual_end_at',
+					platform_user_id = VALUES(platform_user_id),
+					title = VALUES(title),
+					thumbnail_url = VALUES(thumbnail_url),
+					status = VALUES(status),
+					privacy_status = VALUES(privacy_status),
+					is_require_passphrase = VALUES(is_require_passphrase),
+					published_at = VALUES(published_at),
+					scheduled_start_at = VALUES(scheduled_start_at),
+					actual_start_at = VALUES(actual_start_at),
+					actual_end_at = VALUES(actual_end_at)',
                 $placeholders
             )
         );
