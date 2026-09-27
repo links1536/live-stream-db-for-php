@@ -8,8 +8,7 @@ enum PrivacyStatus: int
 {
     case Unknown = 0;
     case Public = 1;
-    case MembershipOnly = 2;
-    case PassPhrase = 3;
-    case Unlisted = 4;
-    case Private = 5;
+    case Private = 2;
+    case Unlisted = 3;
+    case MembershipOnly = 4;
 }

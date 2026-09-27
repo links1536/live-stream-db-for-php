@@ -124,13 +124,19 @@ final class PersistenceRepositoryTest extends TestCase
         $repository->saveAll([
             $this->video('video-old', PlatformVideoStatus::Video, '2026-01-01T00:00:00Z'),
             $this->video('video-live-ended', PlatformVideoStatus::LiveEnded, '2026-01-03T00:00:00Z', '2026-01-01T00:00:00Z'),
-            $this->video('video-current', PlatformVideoStatus::Upcoming, '2026-01-03T00:00:00Z'),
+            $this->video('video-current', PlatformVideoStatus::Upcoming, '2026-01-03T00:00:00Z', null, true),
         ]);
 
         $found = $repository->find(PlatformId::YouTube, 'video-current');
         self::assertNotNull($found);
         self::assertSame(PlatformVideoStatus::Upcoming, $found->getStatus());
         self::assertSame(PrivacyStatus::Public, $found->getPrivacyStatus());
+        self::assertTrue($found->getIsRequirePassPhrase());
+
+        $notPassphraseProtected = $repository->find(PlatformId::YouTube, 'video-old');
+        self::assertNotNull($notPassphraseProtected);
+        self::assertFalse($notPassphraseProtected->getIsRequirePassPhrase());
+
         self::assertEqualsCanonicalizing(
             ['video-old', 'video-live-ended', 'video-current'],
             $repository->findIdsByPlatformId(PlatformId::YouTube),
@@ -205,6 +211,7 @@ final class PersistenceRepositoryTest extends TestCase
         PlatformVideoStatus $status,
         string $publishedAt,
         ?string $actualEndAt = null,
+        bool $isRequirePassPhrase = false,
     ): PlatformVideo {
         return new PlatformVideo(
             PlatformId::YouTube,
@@ -214,6 +221,7 @@ final class PersistenceRepositoryTest extends TestCase
             'https://example.com/thumbnail.jpg',
             $status,
             PrivacyStatus::Public,
+            $isRequirePassPhrase,
             new DateTimeImmutable($publishedAt),
             null,
             null,

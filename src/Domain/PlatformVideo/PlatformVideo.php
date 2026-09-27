@@ -18,6 +18,7 @@ final class PlatformVideo
         private string $thumbnailUrl,
         private PlatformVideoStatus $status,
         private PrivacyStatus $privacyStatus,
+        private bool $isRequirePassPhrase,
         private ?DateTimeImmutable $publishedAt,
         private ?DateTimeImmutable $scheduledStartAt,
         private ?DateTimeImmutable $actualStartAt,
@@ -58,6 +59,11 @@ final class PlatformVideo
     public function getPrivacyStatus(): PrivacyStatus
     {
         return $this->privacyStatus;
+    }
+
+    public function getIsRequirePassPhrase(): bool
+    {
+        return $this->isRequirePassPhrase;
     }
 
     public function getPublishedAt(): ?DateTimeImmutable

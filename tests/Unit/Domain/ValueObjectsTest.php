@@ -28,9 +28,10 @@ final class ValueObjectsTest extends TestCase
             'channel-id',
             '動画タイトル',
             'https://example.com/thumbnail.jpg',
-            PlatformVideoStatus::Live,
-            PrivacyStatus::Public,
-            $detectedAt,
+			PlatformVideoStatus::Live,
+			PrivacyStatus::Public,
+			true,
+			$detectedAt,
             null,
             null,
             null,
@@ -42,7 +43,8 @@ final class ValueObjectsTest extends TestCase
         self::assertSame('user-id', (new PlatformUser(PlatformId::YouTube, 'user-id', 'talent-id', '@channel', '名前', 'https://example.com/icon.jpg'))->getPlatformUserId());
         self::assertSame('video-id', $video->getVideoId());
         self::assertSame(PlatformVideoStatus::Live, $video->getStatus());
-        self::assertSame(PrivacyStatus::Public, $video->getPrivacyStatus());
+		self::assertSame(PrivacyStatus::Public, $video->getPrivacyStatus());
+		self::assertTrue($video->getIsRequirePassPhrase());
         self::assertSame($detectedAt, $video->getPublishedAt());
         self::assertSame($detectedAt, (new PlatformVideoUpdateTarget(PlatformId::YouTube, 'video-id', $detectedAt))->getDetectedAt());
         self::assertNull((new PlatformWebhookSubscription(PlatformId::YouTube, 'channel-id', null))->getExpiresAt());
