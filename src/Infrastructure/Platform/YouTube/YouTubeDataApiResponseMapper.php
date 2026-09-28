@@ -92,7 +92,7 @@ final class YouTubeDataApiResponseMapper
     /**
      * @param array<string, mixed> $thumbnails
      */
-    private function getThumbnailUrl(array $thumbnails): string
+    private static function getThumbnailUrl(array $thumbnails): string
     {
         foreach (['maxresdefault', 'high', 'medium', 'default'] as $size) {
             $thumbnail = $thumbnails[$size] ?? null;
