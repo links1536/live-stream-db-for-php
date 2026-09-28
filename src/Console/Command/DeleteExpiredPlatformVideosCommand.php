@@ -6,14 +6,11 @@ namespace App\Console\Command;
 
 use App\Application\PlatformVideo\DeleteExpiredPlatformVideos;
 use App\Infrastructure\Lock\JobLock;
+use App\Infrastructure\Lock\JobLockName;
 
 // App\Console\Command\DeleteExpiredPlatformVideosCommand
 final class DeleteExpiredPlatformVideosCommand
 {
-    // ジョブが使用するロック名
-    // アップデートど同時に走らないようにする
-    private const string LOCK_NAME = 'update_youtube_videos';
-
     public function __construct(
         private JobLock $jobLock,
         private DeleteExpiredPlatformVideos $deleteExpiredPlatformVideos,
@@ -22,7 +19,7 @@ final class DeleteExpiredPlatformVideosCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(self::LOCK_NAME)) {
+        if (!$this->jobLock->acquire(JobLockName::UpdateVideos)) {
             return 0;
         }
 

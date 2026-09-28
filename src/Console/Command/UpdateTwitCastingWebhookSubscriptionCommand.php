@@ -6,13 +6,11 @@ namespace App\Console\Command;
 
 use App\Application\PlatformWebhookSubscription\UpdateTwitCastingWebhookSubscriptions;
 use App\Infrastructure\Lock\JobLock;
+use App\Infrastructure\Lock\JobLockName;
 
 // App\Console\Command\UpdateTwitCastingWebhookSubscriptionCommand
 final class UpdateTwitCastingWebhookSubscriptionCommand
 {
-    // ジョブが使用するロック名
-    private const string LOCK_NAME = 'update_twitcasting_websub';
-
     public function __construct(
         private JobLock $jobLock,
         private UpdateTwitCastingWebhookSubscriptions $updateTwitCastingWebhookSubscription,
@@ -21,7 +19,7 @@ final class UpdateTwitCastingWebhookSubscriptionCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(self::LOCK_NAME)) {
+        if (!$this->jobLock->acquire(JobLockName::UpdateWebhooks)) {
             return 0;
         }
 

@@ -7,12 +7,11 @@ namespace App\Infrastructure\Lock;
 use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Database\Connection;
 use Psr\Log\LoggerInterface;
-use PDO;
 use RuntimeException;
 
 final class JobLock
 {
-    private ?string $lockName = null;
+    private ?JobLockName $lockName = null;
 
     public function __construct(
         private Connection $connection,
@@ -24,7 +23,7 @@ final class JobLock
     }
 
     private LoggerInterface $logger;
-    public function acquire(string $lockName): bool
+    public function acquire(JobLockName $lockName): bool
     {
         if ($this->lockName !== null) {
             throw new RuntimeException(
@@ -40,7 +39,7 @@ final class JobLock
         );
 
         $stmt->execute([
-            'lockName' => $lockName,
+            'lockName' => $lockName->value,
         ]);
 
         /*
@@ -54,17 +53,17 @@ final class JobLock
             $this->logger->error(
                 'ロック取得に失敗',
                 [
-                    'lockName' => $this->lockName,
+                    'lockName' => $lockName->value,
                 ],
             );
-            throw new RuntimeException("Failed to acquire job lock: {$lockName}");
+            throw new RuntimeException("Failed to acquire job lock: {$lockName->value}");
         }
 
         if ((int)$result !== 1) {
             $this->logger->error(
                 'ロック取得に失敗',
                 [
-                    'lockName' => $this->lockName,
+                    'lockName' => $lockName->value,
                 ],
             );
             return false;
@@ -76,7 +75,7 @@ final class JobLock
         $this->logger->debug(
             'ロックを取得',
             [
-                'lockName' => $this->lockName,
+                'lockName' => $lockName->value,
             ],
         );
         return true;
@@ -96,7 +95,7 @@ final class JobLock
         );
 
         $stmt->execute([
-            'lockName' => $lockName,
+            'lockName' => $lockName->value,
         ]);
 
         $result = $stmt->fetchColumn();
@@ -105,26 +104,26 @@ final class JobLock
             $this->logger->error(
                 'ロック解放に失敗',
                 [
-                    'lockName' => $this->lockName,
+                    'lockName' => $this->lockName->value,
                 ],
             );
-            throw new RuntimeException("Failed to release job lock: {$lockName}");
+            throw new RuntimeException("Failed to release job lock: {$lockName->value}");
         }
 
         if ((int)$result !== 1) {
             $this->logger->error(
                 'ロック解放に失敗',
                 [
-                    'lockName' => $this->lockName,
+                    'lockName' => $this->lockName->value,
                 ],
             );
-            throw new RuntimeException("Job lock was not held by this connection: {$lockName}");
+            throw new RuntimeException("Job lock was not held by this connection: {$lockName->value}");
         }
 
         $this->logger->debug(
             'ロックを解放',
             [
-                'lockName' => $this->lockName,
+                'lockName' => $this->lockName->value,
             ],
         );
 

@@ -6,12 +6,10 @@ namespace App\Console\Command;
 
 use App\Application\PlatformVideo\RefreshYouTubePlatformVideos;
 use App\Infrastructure\Lock\JobLock;
+use App\Infrastructure\Lock\JobLockName;
 
 final class UpdateYouTubePlatformVideosCommand
 {
-    // ジョブが使用するロック名
-    private const string LOCK_NAME = 'update_youtube_videos';
-
     public function __construct(
         private JobLock $jobLock,
         private RefreshYouTubePlatformVideos $refreshYouTubePlatformVideos,
@@ -20,7 +18,7 @@ final class UpdateYouTubePlatformVideosCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(self::LOCK_NAME)) {
+        if (!$this->jobLock->acquire(JobLockName::UpdateVideos)) {
             return 0;
         }
 

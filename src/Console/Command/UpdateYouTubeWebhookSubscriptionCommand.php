@@ -6,13 +6,11 @@ namespace App\Console\Command;
 
 use App\Application\PlatformWebhookSubscription\UpdateYouTubeWebhookSubscriptions;
 use App\Infrastructure\Lock\JobLock;
+use App\Infrastructure\Lock\JobLockName;
 
 // App\Console\Command\UpdateYouTubeWebhookSubscriptionCommand
 final class UpdateYouTubeWebhookSubscriptionCommand
 {
-    // ジョブが使用するロック名
-    private const string LOCK_NAME = 'update_youtube_websub';
-
     public function __construct(
         private JobLock $jobLock,
         private UpdateYouTubeWebhookSubscriptions $updateYouTubeWebhookSubscription,
@@ -21,7 +19,7 @@ final class UpdateYouTubeWebhookSubscriptionCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(self::LOCK_NAME)) {
+        if (!$this->jobLock->acquire(JobLockName::UpdateWebhooks)) {
             return 0;
         }
 
