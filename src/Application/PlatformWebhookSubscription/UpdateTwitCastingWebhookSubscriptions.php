@@ -67,9 +67,10 @@ final class UpdateTwitCastingWebhookSubscriptions
                     [
                         TwitCastingWebhookType::LiveStart,
                         TwitCastingWebhookType::LiveEnd,
-                        TwitCastingWebhookType::LiveScheduleCreate,
-                        TwitCastingWebhookType::LiveScheduleUpdate,
-                        TwitCastingWebhookType::LiveScheduleDelete,
+                        // 現状では未実装なので登録しない
+                        //TwitCastingWebhookType::LiveScheduleCreate,
+                        //TwitCastingWebhookType::LiveScheduleUpdate,
+                        //TwitCastingWebhookType::LiveScheduleDelete,
                     ],
                 );
             } catch (Throwable $e) {
