@@ -12,6 +12,8 @@ use App\Console\Command\GetTwitCastingPlatformVideosCommand;
 
 use App\Console\Command\DeleteExpiredPlatformVideosCommand;
 use App\Console\Command\UpdateTwitCastingPlatformVideosCommand;
+use App\Console\Command\UpdateTwitCastingWebhookSubscriptionCommand;
+
 use Psr\Container\ContainerInterface;
 
 /** @var ContainerInterface $container */
@@ -59,6 +61,13 @@ switch ($commandName) {
     case 'twitcasting:platform-videos:listed':
         $command = $container->get(
             GetTwitCastingPlatformVideosCommand::class,
+        );
+
+        exit($command->execute());
+
+    case 'twitcasting:webhook-subscriptions:update':
+        $command = $container->get(
+            UpdateTwitCastingWebhookSubscriptionCommand::class,
         );
 
         exit($command->execute());
