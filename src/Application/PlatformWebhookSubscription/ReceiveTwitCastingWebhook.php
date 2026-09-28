@@ -40,7 +40,7 @@ final class ReceiveTwitCastingWebhook
     public function execute(
         string $rawBody,
     ): ResponseInterface {
-        
+
         // ==============================
         // 1. 通知受信（POST）
         // ==============================

@@ -18,7 +18,6 @@ use DateTimeZone;
 // App\Application\PlatformVideo\PlatformVideoMapper
 final class PlatformVideoMapper
 {
-
     public function __construct(
         LoggerInterface $logger,
     ) {
@@ -129,7 +128,7 @@ final class PlatformVideoMapper
         return PrivacyStatus::Unknown;
     }
 
-    
+
     private function resolveTwitCastingPrivacyStatus(
         bool $isLive,
         bool $isRecorded,
