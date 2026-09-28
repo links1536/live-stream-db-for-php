@@ -10,9 +10,13 @@ use App\Console\Command\UpdateYouTubeWebhookSubscriptionCommand;
 use App\Console\Command\UpdateTwitCastingPlatformUsersCommand;
 use App\Console\Command\GetTwitCastingPlatformVideosCommand;
 
-use App\Console\Command\DeleteExpiredPlatformVideosCommand;
 use App\Console\Command\UpdateTwitCastingPlatformVideosCommand;
 use App\Console\Command\UpdateTwitCastingWebhookSubscriptionCommand;
+
+use App\Console\Command\UpdateAllPlatformUsersCommand;
+use App\Console\Command\UpdateAllPlatformVideosCommand;
+use App\Console\Command\UpdateAllPlatformWebhookSubscriptionCommand;
+use App\Console\Command\DeleteExpiredPlatformVideosCommand;
 
 use Psr\Container\ContainerInterface;
 
@@ -23,6 +27,10 @@ $container = require dirname(__DIR__) . '/bootstrap/app.php';
 $commandName = $argv[1] ?? null;
 
 switch ($commandName) {
+
+    /**
+     * YouTube
+     */
     case 'youtube:platform-users:update':
         $command = $container->get(
             UpdateYouTubePlatformUsersCommand::class,
@@ -44,6 +52,10 @@ switch ($commandName) {
 
         exit($command->execute());
 
+
+    /**
+     * TwitCasting
+     */
     case 'twitcasting:platform-users:update':
         $command = $container->get(
             UpdateTwitCastingPlatformUsersCommand::class,
@@ -72,9 +84,34 @@ switch ($commandName) {
 
         exit($command->execute());
 
+
+    /**
+     * 全プラットフォーム
+     */
+    case 'all:platform-users:update':
+        $command = $container->get(
+            UpdateAllPlatformUsersCommand::class,
+        );
+
+        exit($command->execute());
+
+    case 'all:platform-videos:update':
+        $command = $container->get(
+            UpdateAllPlatformVideosCommand::class,
+        );
+
+        exit($command->execute());
+
     case 'all:platform-videos:delete-expired':
         $command = $container->get(
             DeleteExpiredPlatformVideosCommand::class,
+        );
+
+        exit($command->execute());
+
+    case 'all:webhook-subscriptions:update':
+        $command = $container->get(
+            UpdateAllPlatformWebhookSubscriptionCommand::class,
         );
 
         exit($command->execute());
