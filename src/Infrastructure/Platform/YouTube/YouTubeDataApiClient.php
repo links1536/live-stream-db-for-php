@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Platform\YouTube;
 
-use App\Infrastructure\Database\DatabaseDateTime;
 use App\Infrastructure\Http\HttpClientInterface;
 use App\Infrastructure\Logging\ContextLogger;
 use DateTimeImmutable;
@@ -51,9 +50,7 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
             return null;
         }
 
-        return $this->mapToChannel(
-            $items[0],
-        );
+        return YouTubeDataApiResponseMapper::mapToChannel($items[0]);
     }
 
     /**
@@ -89,7 +86,7 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
         $channels = [];
 
         foreach ($items as $item) {
-            $channel = $this->mapToChannel($item);
+            $channel =  YouTubeDataApiResponseMapper::mapToChannel($item);
 
             $channels[$channel->getId()] = $channel;
         }
@@ -130,7 +127,7 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
         $videos = [];
 
         foreach ($items as $item) {
-            $video =  $this->mapToVideo($item);
+            $video =  YouTubeDataApiResponseMapper::mapToVideo($item);
 
             $videos[$video->getId()] = $video;
         }
@@ -288,108 +285,5 @@ final class YouTubeDataApiClient implements YouTubeDataApiClientInterface
         }
 
         return $result;
-    }
-
-    /**
-     * @param array<string, mixed> $item
-     */
-    private function mapToChannel(array $item): YouTubeChannel
-    {
-        $id = $item['id'] ?? null;
-        $snippet = $item['snippet'] ?? null;
-
-        if (
-            !is_string($id)
-            || !is_array($snippet)
-        ) {
-            throw new RuntimeException(
-                'YouTubeチャンネル情報が不正です',
-            );
-        }
-
-        $name = $snippet['title'] ?? null;
-        $handle = $snippet['customUrl'] ?? null;
-        $thumbnails = $snippet['thumbnails'] ?? null;
-
-        if (
-            !is_string($name)
-            || !is_array($thumbnails)
-        ) {
-            throw new RuntimeException(
-                'YouTubeチャンネルのsnippetが不正です',
-            );
-        }
-
-        $iconUrl = $this->getThumbnailUrl(
-            $thumbnails,
-        );
-
-        return new YouTubeChannel(
-            id: $id,
-            handle: $handle,
-            name: $name,
-            iconUrl: $iconUrl,
-        );
-    }
-
-    /**
-     * @param array<string, mixed> $item
-     */
-    private function mapToVideo(array $item): YouTubeVideo
-    {
-        $id = $item['id'] ?? null;
-        $snippet = $item['snippet'] ?? null;
-        $status = $item['status'] ?? null;
-
-        $channelId = $snippet['channelId'] ?? null;
-        $title = $snippet['title'] ?? null;
-        $thumbnails = $snippet['thumbnails'] ?? null;
-        $privacyStatus = $status['privacyStatus'] ?? null;
-        $publishedAt = $snippet['publishedAt'] ?? null;
-
-        $thumbnailUrl = $this->getThumbnailUrl(
-            $thumbnails,
-        );
-
-        $liveStreamingDetails =  $item['liveStreamingDetails'] ?? [];
-        $scheduledStartAt = $liveStreamingDetails["scheduledStartTime"] ?? null;
-        $actualStartAt = $liveStreamingDetails["actualStartTime"] ?? null;
-        $actualEndAt = $liveStreamingDetails["actualEndTime"] ?? null;
-
-        return new YouTubeVideo(
-            id: $id,
-            channelId: $channelId,
-            title: $title,
-            thumbnailUrl: $thumbnailUrl,
-            privacyStatus: $privacyStatus,
-            publishedAt: DatabaseDateTime::parseNullable($publishedAt),
-            scheduledStartAt: DatabaseDateTime::parseNullable($scheduledStartAt),
-            actualStartAt: DatabaseDateTime::parseNullable($actualStartAt),
-            actualEndAt: DatabaseDateTime::parseNullable($actualEndAt),
-        );
-    }
-
-    /**
-     * @param array<string, mixed> $thumbnails
-     */
-    private function getThumbnailUrl(array $thumbnails): string
-    {
-        foreach (['maxresdefault', 'high', 'medium', 'default'] as $size) {
-            $thumbnail = $thumbnails[$size] ?? null;
-
-            if (!is_array($thumbnail)) {
-                continue;
-            }
-
-            $url = $thumbnail['url'] ?? null;
-
-            if (is_string($url) && $url !== '') {
-                return $url;
-            }
-        }
-
-        throw new RuntimeException(
-            'YouTubeチャンネルのアイコンURLが存在しません',
-        );
     }
 }

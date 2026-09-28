@@ -139,49 +139,20 @@ final class RefreshTwitCastingPlatformVideos
         $receivedIds = [];
 
         foreach ($movies as $movie) {
-            $status = PlatformVideoStatus::LiveEnded;
-
-            $privacyStatus = $this->resolvePrivacyStatus(
-                $movie,
-            );
-
-            $publishedAt = $movie->getCreated();
-            $scheduledStartAt = null;
-            $actualStartAt = $movie->getCreated();
-            $actualEndAt = null;
-
-            if ($movie->getIsLive() === true) {
-                $status = PlatformVideoStatus::Live;
-            } else {
-                $actualEndAt = $actualStartAt->modify('+' . $movie->getDuration() . 'second');
-                $status = PlatformVideoStatus::LiveEnded;
-            }
+            $platformVideo = PlatformVideoMapper::fromTwitCasting($movie);
 
             $this->logger->debug(
                 '[TwitCasting 動画更新] 処理',
                 [
-                    'videoId' => $movie->getId(),
-                    'platformUserId' => $movie->getUserId(),
-                    'status' => $status->name,
-                    'privacyStatus' => $privacyStatus->name,
+                    'videoId' => $platformVideo->getVideoId(),
+                    'platformUserId' => $platformVideo->getPlatformUserId(),
+                    'status' => $platformVideo->getStatus()->name,
+                    'privacyStatus' => $platformVideo->getPrivacyStatus()->name,
                 ],
             );
 
             $receivedIds[] = $movie->getId();
-            $platformVideos[] = new PlatformVideo(
-                platformId: PlatformId::TwitCasting,
-                videoId: $movie->getId(),
-                platformUserId: $movie->getUserId(),
-                title: $movie->getTitle(),
-                thumbnailUrl: $movie->getLargeThumbnail() ?? $movie->getSmallThumbnail() ?? '',
-                status: $status,
-                privacyStatus: $privacyStatus,
-                isRequirePassPhrase: $movie->getIsProtected(),
-                publishedAt: $publishedAt,
-                scheduledStartAt: $scheduledStartAt,
-                actualStartAt: $actualStartAt,
-                actualEndAt: $actualEndAt,
-            );
+            $platformVideos[] = $platformVideo;
         }
 
         $this->platformVideoRepository->saveAll($platformVideos);
@@ -196,21 +167,4 @@ final class RefreshTwitCastingPlatformVideos
         );
     }
 
-    private function resolvePrivacyStatus(
-        TwitCastingMovie $movie,
-    ): PrivacyStatus {
-        $isLive = $movie->getIsLive();
-        $isRecorded = $movie->getIsRecorded();
-        if ($isLive === false) {
-            if ($isRecorded === false) {
-                return PrivacyStatus::Private;
-            }
-        }
-
-        if ($movie->getIsMembership()) {
-            return PrivacyStatus::MembershipOnly;
-        }
-
-        return PrivacyStatus::Public;
-    }
 }

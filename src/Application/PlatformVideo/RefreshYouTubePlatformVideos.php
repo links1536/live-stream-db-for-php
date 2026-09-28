@@ -108,46 +108,20 @@ final class RefreshYouTubePlatformVideos
                 continue;
             }
 
-            $status = PlatformVideoStatus::Video;
-
-            $privacyStatus = $this->resolvePrivacyStatus(
-                $video->getId(),
-                $video->getPrivacyStatus(),
-            );
-
-            if ($video->getActualEndAt() !== null) {
-                $status = PlatformVideoStatus::LiveEnded;
-            } elseif ($video->getActualStartAt() !== null) {
-                $status = PlatformVideoStatus::Live;
-            } elseif ($video->getScheduledStartAt() !== null) {
-                $status = PlatformVideoStatus::Upcoming;
-            }
+            $platformVideo = PlatformVideoMapper::fromYouTube($video);
 
             $this->logger->debug(
                 '[YouTube 動画更新] 処理',
                 [
-                    'videoId' => $video->getId(),
-                    'platformUserId' => $video->getChannelId(),
-                    'status' => $status->name,
-                    'privacyStatus' => $privacyStatus->name,
+                    'videoId' => $platformVideo->getVideoId(),
+                    'platformUserId' => $platformVideo->getPlatformUserId(),
+                    'status' => $platformVideo->getStatus()->name,
+                    'privacyStatus' => $platformVideo->getPrivacyStatus()->name,
                 ],
             );
 
             $receivedIds[] = $video->getId();
-            $platformVideos[] = new PlatformVideo(
-                platformId: PlatformId::YouTube,
-                videoId: $video->getId(),
-                platformUserId: $video->getChannelId(),
-                title: $video->getTitle(),
-                thumbnailUrl: $video->getThumbnailUrl(),
-                status: $status,
-                privacyStatus: $privacyStatus,
-                isRequirePassPhrase: false,
-                publishedAt: $video->getPublishedAt(),
-                scheduledStartAt: $video->getScheduledStartAt(),
-                actualStartAt: $video->getActualStartAt(),
-                actualEndAt: $video->getActualEndAt(),
-            );
+            $platformVideos[] = $platformVideo;
         }
 
         $this->platformVideoRepository->saveAll($platformVideos);
@@ -163,30 +137,4 @@ final class RefreshYouTubePlatformVideos
         );
     }
 
-    private function resolvePrivacyStatus(
-        string $videoId,
-        string $privacyStatus,
-    ): PrivacyStatus {
-        return match ($privacyStatus) {
-            'unlisted' => PrivacyStatus::Unlisted,
-            'private' => PrivacyStatus::Private,
-            'public' => PrivacyStatus::Public,
-            default => $this->resolveUnknownPrivacyStatus($videoId, $privacyStatus),
-        };
-    }
-
-    private function resolveUnknownPrivacyStatus(
-        string $videoId,
-        string $privacyStatus,
-    ): PrivacyStatus {
-        $this->logger->warning(
-            '[YouTube 動画更新] 公開設定が未知です',
-            [
-                'videoId' => $videoId,
-                'privacyStatus' => $privacyStatus,
-            ],
-        );
-
-        return PrivacyStatus::Unknown;
-    }
 }
