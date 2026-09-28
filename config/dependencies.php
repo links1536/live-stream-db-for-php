@@ -174,6 +174,7 @@ return [
 			return new TwitCastingWebhookConfig(
 				apiBaseUrl: $getOptionalEnv('TWITCASTING_WEBHOOK_API_BASE_URL')
 					?? 'https://apiv2.twitcasting.tv',
+				signature: $getOptionalEnv('TWITCASTING_WEBHOOK_SIGNATURE'),
 			);
 		},
 	),
