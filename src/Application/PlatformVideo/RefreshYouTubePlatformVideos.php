@@ -112,7 +112,7 @@ final class RefreshYouTubePlatformVideos
 
             if ($platformVideo->getPrivacyStatus() == PrivacyStatus::Unknown) {
                 $this->logger->warning(
-                    '[YouTubeVideo] 公開設定が未知です',
+                    '[YouTube 動画更新] 公開設定が未知です',
                     [
                         'videoId' => $video->getId(),
                         'privacyStatus' => $video->getPrivacyStatus(),
