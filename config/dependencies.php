@@ -135,24 +135,6 @@ return [
 		YouTubeWebSubClient::class,
 	),
 
-	TwitCastingApiClientInterface::class => factory(
-		static function (
-			HttpClientInterface $httpClient,
-			LoggerInterface $logger,
-			TwitCastingApiRequestExecutor $requestExecutor,
-		) use ($getRequiredEnv): TwitCastingApiClient {
-			return new TwitCastingApiClient(
-				accessTokenProvider: TwitCastingAccessTokenProvider::fromClientCredentials(
-					$getRequiredEnv('TWITCASTING_CLIENT_ID'),
-					$getRequiredEnv('TWITCASTING_CLIENT_SECRET'),
-				),
-				httpClient: $httpClient,
-				logger: $logger,
-				requestExecutor: $requestExecutor,
-			);
-		},
-	),
-
 	TwitCastingApiRequestExecutor::class => factory(
 		static function (
 			HttpClientInterface $httpClient,
@@ -165,6 +147,16 @@ return [
 				),
 				httpClient: $httpClient,
 				logger: $logger,
+			);
+		},
+	),
+
+	TwitCastingApiClientInterface::class => factory(
+		static function (
+			TwitCastingApiRequestExecutor $requestExecutor,
+		): TwitCastingApiClient {
+			return new TwitCastingApiClient(
+				requestExecutor: $requestExecutor,
 			);
 		},
 	),
