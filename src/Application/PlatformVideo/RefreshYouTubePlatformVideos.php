@@ -110,6 +110,16 @@ final class RefreshYouTubePlatformVideos
 
             $platformVideo = PlatformVideoMapper::fromYouTube($video);
 
+            if ($platformVideo->getPrivacyStatus() == PrivacyStatus::Unknown) {
+                $this->logger->warning(
+                    '[YouTubeVideo] 公開設定が未知です',
+                    [
+                        'videoId' => $video->getId(),
+                        'privacyStatus' => $video->getPrivacyStatus(),
+                    ],
+                );
+            }
+
             $this->logger->debug(
                 '[YouTube 動画更新] 処理',
                 [

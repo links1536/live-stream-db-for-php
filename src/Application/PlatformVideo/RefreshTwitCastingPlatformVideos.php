@@ -76,9 +76,7 @@ final class RefreshTwitCastingPlatformVideos
             return;
         }
 
-        foreach ($requestIds as $videoId) {
-            $this->updatePlatformVideosByPlatformVideoIds($videoId);
-        }
+        $this->updatePlatformVideosByPlatformVideoIds($requestIds);
     }
 
     private function updatePlatformVideosByPlatformUserIds(string $userId): void

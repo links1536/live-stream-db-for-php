@@ -8,33 +8,18 @@ use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformVideo\PlatformVideo;
 use App\Domain\PlatformVideo\PrivacyStatus;
 use App\Domain\PlatformVideo\PlatformVideoStatus;
-use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Platform\YouTube\YouTubeVideo;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingMovie;
-use Psr\Log\LoggerInterface;
-use DateTimeImmutable;
-use DateTimeZone;
 
 // App\Application\PlatformVideo\PlatformVideoMapper
 final class PlatformVideoMapper
 {
-    public function __construct(
-        LoggerInterface $logger,
-    ) {
-        $this->logger = new ContextLogger($logger, [
-            'operation' => 'platform-video-expiration-delete',
-        ]);
-    }
-
-    private LoggerInterface $logger;
-
     public static function fromYouTube(YouTubeVideo $video): PlatformVideo
     {
         // YouTubeVideo を変換
         $status = PlatformVideoStatus::Video;
 
         $privacyStatus = self::resolveYouTubePrivacyStatus(
-            $video->getId(),
             $video->getPrivacyStatus(),
         );
 
@@ -101,35 +86,19 @@ final class PlatformVideoMapper
         );
     }
 
-    private function resolveYouTubePrivacyStatus(
-        string $videoId,
+    private static function resolveYouTubePrivacyStatus(
         string $privacyStatus,
     ): PrivacyStatus {
         return match ($privacyStatus) {
             'unlisted' => PrivacyStatus::Unlisted,
             'private' => PrivacyStatus::Private,
             'public' => PrivacyStatus::Public,
-            default => $this->resolveYouTubeUnknownPrivacyStatus($videoId, $privacyStatus),
+            default => PrivacyStatus::Unknown,
         };
     }
 
-    private function resolveYouTubeUnknownPrivacyStatus(
-        string $videoId,
-        string $privacyStatus,
-    ): PrivacyStatus {
-        $this->logger->warning(
-            '[YouTubeVideo] 公開設定が未知です',
-            [
-                'videoId' => $videoId,
-                'privacyStatus' => $privacyStatus,
-            ],
-        );
 
-        return PrivacyStatus::Unknown;
-    }
-
-
-    private function resolveTwitCastingPrivacyStatus(
+    private static function resolveTwitCastingPrivacyStatus(
         bool $isLive,
         bool $isRecorded,
         bool $isMembership,

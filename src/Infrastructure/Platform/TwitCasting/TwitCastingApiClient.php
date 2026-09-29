@@ -4,34 +4,15 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Platform\TwitCasting;
 
-use App\Infrastructure\Database\DatabaseDateTime;
-use App\Infrastructure\Http\HttpClientInterface;
-use App\Infrastructure\Logging\ContextLogger;
-use DateTimeImmutable;
-use JsonException;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 final class TwitCastingApiClient implements TwitCastingApiClientInterface
 {
-    private const string BASE_URL = 'https://apiv2.twitcasting.tv';
-
     public function __construct(
-        private TwitCastingAccessTokenProvider $accessTokenProvider,
-        private HttpClientInterface $httpClient,
-        LoggerInterface $logger,
         private TwitCastingApiRequestExecutor $requestExecutor,
     ) {
-        $this->logger = new ContextLogger(
-            $logger,
-            [
-                'platform' => 'twitcasting',
-                'operation' => 'twitcasting-api',
-            ],
-        );
     }
-
-    private LoggerInterface $logger;
 
     public function findUserByUserId(string $userId): ?TwitCastingUser
     {

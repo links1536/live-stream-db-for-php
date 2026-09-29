@@ -5,13 +5,9 @@ declare(strict_types=1);
 namespace App\Application\PlatformWebhookSubscription;
 
 use App\Application\PlatformVideo\PlatformVideoMapper;
-use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingApiResponseMapper;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookConfig;
-use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTarget;
-use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
-use App\Infrastructure\Database\DatabaseDateTime;
 use App\Infrastructure\Logging\ContextLogger;
 use App\Http\Response;
 use Psr\Http\Message\ResponseInterface;
@@ -26,7 +22,6 @@ final class ReceiveTwitCastingWebhook
     public function __construct(
         private TwitCastingWebhookConfig $webhookConfig,
         private PlatformVideoRepositoryInterface $platformVideoRepository,
-        private PlatformVideoUpdateTargetRepositoryInterface $platformVideoUpdateTargetRepository,
         LoggerInterface $logger,
     ) {
         $this->logger = new ContextLogger($logger, [
