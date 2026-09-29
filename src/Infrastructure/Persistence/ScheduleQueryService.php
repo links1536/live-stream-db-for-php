@@ -80,7 +80,7 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
                 AND (
                     platform_video.status = 3 -- 配信中
                     OR COALESCE(
-                        platform_video.actual_end_at, 
+                        platform_video.actual_end_at,
                         platform_video.actual_start_at,
                         platform_video.scheduled_start_at,
                         platform_video.published_at

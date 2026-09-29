@@ -21,11 +21,11 @@ final class AgencyRepository implements AgencyRepositoryInterface
 
         $stmt = $pdo->prepare(
             'SELECT
-				id,
-				name
-			FROM agencies
-			WHERE id = :id
-			LIMIT 1'
+                id,
+                name
+            FROM agencies
+            WHERE id = :id
+            LIMIT 1'
         );
 
         // :id に実際の値をバインドして実行
@@ -60,12 +60,12 @@ final class AgencyRepository implements AgencyRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->prepare(
             'SELECT
-				agencies.id,
-				agencies.name
-			FROM agencies
-			INNER JOIN agency_talents ON agency_talents.agency_id = agencies.id
-			WHERE agency_talents.talent_id = :talentId
-			ORDER BY agencies.id'
+                agencies.id,
+                agencies.name
+            FROM agencies
+            INNER JOIN agency_talents ON agency_talents.agency_id = agencies.id
+            WHERE agency_talents.talent_id = :talentId
+            ORDER BY agencies.id'
         );
 
         // :talentId に実際の値をバインドして実行
@@ -108,12 +108,12 @@ final class AgencyRepository implements AgencyRepositoryInterface
         $stmt = $pdo->prepare(
             sprintf(
                 'SELECT DISTINCT
-					agency_talents.talent_id AS talent_id,
-					agencies.id AS agency_id
-				FROM agencies
-				INNER JOIN agency_talents ON agency_talents.agency_id = agencies.id
-				WHERE agency_talents.talent_id IN(%s)
-				ORDER BY agency_talents.talent_id, agencies.id',
+                    agency_talents.talent_id AS talent_id,
+                    agencies.id AS agency_id
+                FROM agencies
+                INNER JOIN agency_talents ON agency_talents.agency_id = agencies.id
+                WHERE agency_talents.talent_id IN(%s)
+                ORDER BY agency_talents.talent_id, agencies.id',
                 $placeholders
             )
         );
@@ -143,10 +143,10 @@ final class AgencyRepository implements AgencyRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->query(
             'SELECT
-				id,
-				name
-			FROM agencies
-			ORDER BY id'
+                id,
+                name
+            FROM agencies
+            ORDER BY id'
         );
 
         // 結果を取得

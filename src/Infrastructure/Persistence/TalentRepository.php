@@ -23,9 +23,9 @@ final class TalentRepository implements TalentRepositoryInterface
 
         $stmt = $pdo->prepare(
             'SELECT id, name, color_code
-			FROM talents
-			WHERE id = :id
-			LIMIT 1'
+            FROM talents
+            WHERE id = :id
+            LIMIT 1'
         );
 
         // 実際の値をバインドして実行
@@ -50,13 +50,13 @@ final class TalentRepository implements TalentRepositoryInterface
         // 所属事務所が一致するタレント情報を取得する
         $stmt = $pdo->prepare(
             'SELECT
-				talents.id,
-				talents.name,
-				talents.color_code
-			FROM talents
-			INNER JOIN agency_talents ON agency_talents.talent_id = talents.id
-			WHERE agency_talents.agency_id = :agency_id
-			ORDER BY talents.id'
+                talents.id,
+                talents.name,
+                talents.color_code
+            FROM talents
+            INNER JOIN agency_talents ON agency_talents.talent_id = talents.id
+            WHERE agency_talents.agency_id = :agency_id
+            ORDER BY talents.id'
         );
 
         // 実際の値をバインドして実行
@@ -82,12 +82,12 @@ final class TalentRepository implements TalentRepositoryInterface
         // タレント情報に紐付くプラットフォームごとの表示ID
         $stmt = $pdo->prepare(
             'SELECT
-				talent_id,
-				serial,
-				platform_id,
-				display_id
-			FROM talent_platform_display_ids
-			WHERE talent_id = :talent_id'
+                talent_id,
+                serial,
+                platform_id,
+                display_id
+            FROM talent_platform_display_ids
+            WHERE talent_id = :talent_id'
         );
 
         // 実際の値をバインドして実行
@@ -121,12 +121,12 @@ final class TalentRepository implements TalentRepositoryInterface
         $stmt = $pdo->prepare(
             sprintf(
                 'SELECT
-					talent_id,
-					serial,
-					platform_id,
-					display_id
-				FROM talent_platform_display_ids
-				WHERE talent_id IN(%s)',
+                    talent_id,
+                    serial,
+                    platform_id,
+                    display_id
+                FROM talent_platform_display_ids
+                WHERE talent_id IN(%s)',
                 $placeholders
             )
         );
@@ -158,12 +158,12 @@ final class TalentRepository implements TalentRepositoryInterface
         // プラットフォームごとの表示ID
         $stmt = $pdo->prepare(
             'SELECT
-				talent_id,
-				serial,
-				platform_id,
-				display_id
-			FROM talent_platform_display_ids
-			WHERE platform_id = :platform_id',
+                talent_id,
+                serial,
+                platform_id,
+                display_id
+            FROM talent_platform_display_ids
+            WHERE platform_id = :platform_id',
         );
 
         // 実際の値をバインドして実行
@@ -189,7 +189,7 @@ final class TalentRepository implements TalentRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->query(
             'SELECT id, name, color_code
-			FROM talents'
+            FROM talents'
         );
 
         // 結果を取得

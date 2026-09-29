@@ -25,13 +25,13 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->prepare(
             'SELECT
-				platform_id,
-				video_id,
-				detected_at
-			FROM platform_video_update_targets
-			WHERE platform_id = :platform_id
-				AND video_id = :video_id
-			LIMIT 1'
+                platform_id,
+                video_id,
+                detected_at
+            FROM platform_video_update_targets
+            WHERE platform_id = :platform_id
+                AND video_id = :video_id
+            LIMIT 1'
         );
 
         // 値をバインド
@@ -56,9 +56,9 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
         // タレント情報に紐付くプラットフォームごとの表示ID
         $stmt = $pdo->prepare(
             'SELECT
-				video_id
-			FROM platform_video_update_targets
-			WHERE platform_id = :platform_id'
+                video_id
+            FROM platform_video_update_targets
+            WHERE platform_id = :platform_id'
         );
 
         // 実際の値をバインドして実行
@@ -83,18 +83,18 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
         // 主キー競合時は UPDATE に切り替える
         $stmt = $pdo->prepare(
             'INSERT INTO platform_video_update_targets (
-				platform_id,
-				video_id,
-				detected_at
-			) VALUES (
-				:platform_id,
-				:video_id,
-				:detected_at
-			)
-			ON DUPLICATE KEY UPDATE
-				platform_id = VALUES(platform_id),
-				video_id = VALUES(video_id),
-				detected_at = VALUES(detected_at)'
+                platform_id,
+                video_id,
+                detected_at
+            ) VALUES (
+                :platform_id,
+                :video_id,
+                :detected_at
+            )
+            ON DUPLICATE KEY UPDATE
+                platform_id = VALUES(platform_id),
+                video_id = VALUES(video_id),
+                detected_at = VALUES(detected_at)'
         );
 
         $stmt->execute([
@@ -121,13 +121,13 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
         $stmt = $pdo->prepare(
             sprintf(
                 'INSERT INTO platform_video_update_targets (
-					platform_id,
-					video_id,
-					detected_at
-				)
-				VALUES %s
-				ON DUPLICATE KEY UPDATE
-					detected_at = GREATEST(platform_video_update_targets.detected_at, VALUES(detected_at))',
+                    platform_id,
+                    video_id,
+                    detected_at
+                )
+                VALUES %s
+                ON DUPLICATE KEY UPDATE
+                    detected_at = GREATEST(platform_video_update_targets.detected_at, VALUES(detected_at))',
                 $placeholders
             )
         );
@@ -149,8 +149,8 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
 
         $stmt = $pdo->prepare(
             'DELETE FROM platform_video_update_targets
-			WHERE platform_id = :platform_id
-				AND video_id = :video_id'
+            WHERE platform_id = :platform_id
+                AND video_id = :video_id'
         );
 
         $stmt->execute([
@@ -176,7 +176,7 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
         $stmt = $pdo->prepare(
             sprintf(
                 'DELETE FROM platform_video_update_targets
-				WHERE (platform_id, video_id) IN (%s)',
+                WHERE (platform_id, video_id) IN (%s)',
                 $placeholders
             )
         );
@@ -207,8 +207,8 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
         $stmt = $pdo->prepare(
             sprintf(
                 'DELETE FROM platform_video_update_targets
-				WHERE platform_id = ?
-					AND video_id IN (%s)',
+                WHERE platform_id = ?
+                    AND video_id IN (%s)',
                 $placeholders
             )
         );

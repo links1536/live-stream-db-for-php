@@ -23,16 +23,16 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->prepare(
             'SELECT
-				platform_id,
-				platform_user_id,
-				talent_id,
-				display_id,
-				name,
-				icon_url
-			FROM platform_users
-			WHERE platform_id = :platform_id
-				AND platform_user_id = :platform_user_id
-			LIMIT 1'
+                platform_id,
+                platform_user_id,
+                talent_id,
+                display_id,
+                name,
+                icon_url
+            FROM platform_users
+            WHERE platform_id = :platform_id
+                AND platform_user_id = :platform_user_id
+            LIMIT 1'
         );
 
         // 値をバインド
@@ -55,14 +55,14 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->prepare(
             'SELECT
-				platform_id,
-				platform_user_id,
-				talent_id,
-				display_id,
-				name,
-				icon_url
-			FROM platform_users
-			WHERE talent_id = :talent_id'
+                platform_id,
+                platform_user_id,
+                talent_id,
+                display_id,
+                name,
+                icon_url
+            FROM platform_users
+            WHERE talent_id = :talent_id'
         );
 
         // 値をバインド
@@ -86,14 +86,14 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->prepare(
             'SELECT
-				platform_id,
-				platform_user_id,
-				talent_id,
-				display_id,
-				name,
-				icon_url
-			FROM platform_users
-			WHERE platform_id = :platform_id'
+                platform_id,
+                platform_user_id,
+                talent_id,
+                display_id,
+                name,
+                icon_url
+            FROM platform_users
+            WHERE platform_id = :platform_id'
         );
 
         // 値をバインド
@@ -117,13 +117,13 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->query(
             'SELECT
-				platform_id,
-				platform_user_id,
-				talent_id,
-				display_id,
-				name,
-				icon_url
-			FROM platform_users'
+                platform_id,
+                platform_user_id,
+                talent_id,
+                display_id,
+                name,
+                icon_url
+            FROM platform_users'
         );
 
         // 結果を取得
@@ -143,25 +143,25 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
         // 主キー競合時は UPDATE に切り替える
         $stmt = $pdo->prepare(
             'INSERT INTO platform_users (
-				platform_id,
-				platform_user_id,
-				talent_id,
-				display_id,
-				name,
-				icon_url
-			) VALUES (
-				:platform_id,
-				:platform_user_id,
-				:talent_id,
-				:display_id,
-				:name,
-				:icon_url
-			)
-			ON DUPLICATE KEY UPDATE
-				talent_id = VALUES(talent_id),
-				display_id = VALUES(display_id),
-				name = VALUES(name),
-				icon_url = VALUES(icon_url)'
+                platform_id,
+                platform_user_id,
+                talent_id,
+                display_id,
+                name,
+                icon_url
+            ) VALUES (
+                :platform_id,
+                :platform_user_id,
+                :talent_id,
+                :display_id,
+                :name,
+                :icon_url
+            )
+            ON DUPLICATE KEY UPDATE
+                talent_id = VALUES(talent_id),
+                display_id = VALUES(display_id),
+                name = VALUES(name),
+                icon_url = VALUES(icon_url)'
         );
 
         $stmt->execute([
@@ -182,8 +182,8 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
         // プラットフォームとユーザーIDの両方が一致するユーザーを削除
         $stmt = $pdo->prepare(
             'DELETE FROM platform_users
-			WHERE platform_id = :platform_id
-				AND platform_user_id = :platform_user_id'
+            WHERE platform_id = :platform_id
+                AND platform_user_id = :platform_user_id'
         );
 
         $stmt->execute([

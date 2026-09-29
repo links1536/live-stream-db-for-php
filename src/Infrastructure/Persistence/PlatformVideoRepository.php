@@ -27,22 +27,22 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->prepare(
             'SELECT
-				platform_id,
-				video_id,
-				platform_user_id,
-				title,
-				thumbnail_url,
-				status,
-				privacy_status,
-				is_require_passphrase,
-				published_at,
-				scheduled_start_at,
-				actual_start_at,
-				actual_end_at
-			FROM platform_videos
-			WHERE platform_id = :platform_id
-				AND video_id = :video_id
-			LIMIT 1'
+                platform_id,
+                video_id,
+                platform_user_id,
+                title,
+                thumbnail_url,
+                status,
+                privacy_status,
+                is_require_passphrase,
+                published_at,
+                scheduled_start_at,
+                actual_start_at,
+                actual_end_at
+            FROM platform_videos
+            WHERE platform_id = :platform_id
+                AND video_id = :video_id
+            LIMIT 1'
         );
 
         // 値をバインド
@@ -65,9 +65,9 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->prepare(
             'SELECT
-				video_id
-			FROM platform_videos
-			WHERE platform_id = :platform_id'
+                video_id
+            FROM platform_videos
+            WHERE platform_id = :platform_id'
         );
 
         // 値をバインド
@@ -93,22 +93,22 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->prepare(
             'SELECT
-				platform_id,
-				video_id,
-				platform_user_id,
-				title,
-				thumbnail_url,
-				status,
-				privacy_status,
-				is_require_passphrase,
-				published_at,
-				scheduled_start_at,
-				actual_start_at,
-				actual_end_at
-			FROM platform_videos
-			WHERE platform_id = :platform_id
-				AND platform_user_id = :platform_user_id
-			ORDER BY published_at DESC'
+                platform_id,
+                video_id,
+                platform_user_id,
+                title,
+                thumbnail_url,
+                status,
+                privacy_status,
+                is_require_passphrase,
+                published_at,
+                scheduled_start_at,
+                actual_start_at,
+                actual_end_at
+            FROM platform_videos
+            WHERE platform_id = :platform_id
+                AND platform_user_id = :platform_user_id
+            ORDER BY published_at DESC'
         );
 
         // 値をバインド
@@ -133,20 +133,20 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->query(
             'SELECT
-				platform_id,
-				video_id,
-				platform_user_id,
-				title,
-				thumbnail_url,
-				status,
-				privacy_status,
-				is_require_passphrase,
-				published_at,
-				scheduled_start_at,
-				actual_start_at,
-				actual_end_at
-			FROM platform_videos
-			ORDER BY published_at DESC'
+                platform_id,
+                video_id,
+                platform_user_id,
+                title,
+                thumbnail_url,
+                status,
+                privacy_status,
+                is_require_passphrase,
+                published_at,
+                scheduled_start_at,
+                actual_start_at,
+                actual_end_at
+            FROM platform_videos
+            ORDER BY published_at DESC'
         );
 
         // 結果を取得
@@ -166,43 +166,43 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
         // 主キー競合時は UPDATE に切り替える
         $stmt = $pdo->prepare(
             'INSERT INTO platform_videos (
-				platform_id,
-				video_id,
-				platform_user_id,
-				title,
-				thumbnail_url,
-				status,
-				privacy_status,
-				is_require_passphrase,
-				published_at,
-				scheduled_start_at,
-				actual_start_at,
-				actual_end_at
-			) VALUES (
-				:platform_id,
-				:video_id,
-				:platform_user_id,
-				:title,
-				:thumbnail_url,
-				:status,
-				:privacy_status,
-				:is_require_passphrase,
-				:published_at,
-				:scheduled_start_at,
-				:actual_start_at,
-				:actual_end_at
-			)
-			ON DUPLICATE KEY UPDATE
-				platform_user_id = VALUES(platform_user_id),
-				title = VALUES(title),
-				thumbnail_url = VALUES(thumbnail_url),
-				status = VALUES(status),
-				privacy_status = VALUES(privacy_status),
-				is_require_passphrase = VALUES(is_require_passphrase),
-				published_at = VALUES(published_at),
-				scheduled_start_at = VALUES(scheduled_start_at),
-				actual_start_at = VALUES(actual_start_at),
-				actual_end_at = VALUES(actual_end_at)'
+                platform_id,
+                video_id,
+                platform_user_id,
+                title,
+                thumbnail_url,
+                status,
+                privacy_status,
+                is_require_passphrase,
+                published_at,
+                scheduled_start_at,
+                actual_start_at,
+                actual_end_at
+            ) VALUES (
+                :platform_id,
+                :video_id,
+                :platform_user_id,
+                :title,
+                :thumbnail_url,
+                :status,
+                :privacy_status,
+                :is_require_passphrase,
+                :published_at,
+                :scheduled_start_at,
+                :actual_start_at,
+                :actual_end_at
+            )
+            ON DUPLICATE KEY UPDATE
+                platform_user_id = VALUES(platform_user_id),
+                title = VALUES(title),
+                thumbnail_url = VALUES(thumbnail_url),
+                status = VALUES(status),
+                privacy_status = VALUES(privacy_status),
+                is_require_passphrase = VALUES(is_require_passphrase),
+                published_at = VALUES(published_at),
+                scheduled_start_at = VALUES(scheduled_start_at),
+                actual_start_at = VALUES(actual_start_at),
+                actual_end_at = VALUES(actual_end_at)'
         );
 
         $stmt->execute([
@@ -241,31 +241,31 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
         $stmt = $pdo->prepare(
             sprintf(
                 'INSERT INTO platform_videos (
-					platform_id,
-					video_id,
-					platform_user_id,
-					title,
-					thumbnail_url,
-					status,
-					privacy_status,
-					is_require_passphrase,
-					published_at,
-					scheduled_start_at,
-					actual_start_at,
-					actual_end_at
-				)
-				VALUES %s
-				ON DUPLICATE KEY UPDATE
-					platform_user_id = VALUES(platform_user_id),
-					title = VALUES(title),
-					thumbnail_url = VALUES(thumbnail_url),
-					status = VALUES(status),
-					privacy_status = VALUES(privacy_status),
-					is_require_passphrase = VALUES(is_require_passphrase),
-					published_at = VALUES(published_at),
-					scheduled_start_at = VALUES(scheduled_start_at),
-					actual_start_at = VALUES(actual_start_at),
-					actual_end_at = VALUES(actual_end_at)',
+                    platform_id,
+                    video_id,
+                    platform_user_id,
+                    title,
+                    thumbnail_url,
+                    status,
+                    privacy_status,
+                    is_require_passphrase,
+                    published_at,
+                    scheduled_start_at,
+                    actual_start_at,
+                    actual_end_at
+                )
+                VALUES %s
+                ON DUPLICATE KEY UPDATE
+                    platform_user_id = VALUES(platform_user_id),
+                    title = VALUES(title),
+                    thumbnail_url = VALUES(thumbnail_url),
+                    status = VALUES(status),
+                    privacy_status = VALUES(privacy_status),
+                    is_require_passphrase = VALUES(is_require_passphrase),
+                    published_at = VALUES(published_at),
+                    scheduled_start_at = VALUES(scheduled_start_at),
+                    actual_start_at = VALUES(actual_start_at),
+                    actual_end_at = VALUES(actual_end_at)',
                 $placeholders
             )
         );
@@ -298,8 +298,8 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
         // プラットフォームと動画IDの両方が一致する動画を削除
         $stmt = $pdo->prepare(
             'DELETE FROM platform_videos
-			WHERE platform_id = :platform_id
-				AND video_id = :video_id'
+            WHERE platform_id = :platform_id
+                AND video_id = :video_id'
         );
 
         $stmt->execute([
@@ -317,8 +317,8 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
         // ステータスが動画なら公開から〇日、配信終了なら実終了時間から〇日といった形で削除する
         $stmt = $pdo->prepare(
             'DELETE FROM platform_videos
-			WHERE  (status = :status_video AND published_at <= :video_expired_before)
-				OR (status = :status_archive AND actual_end_at <= :live_expired_before)'
+            WHERE  (status = :status_video AND published_at <= :video_expired_before)
+                OR (status = :status_archive AND actual_end_at <= :live_expired_before)'
         );
 
         $stmt->execute([
