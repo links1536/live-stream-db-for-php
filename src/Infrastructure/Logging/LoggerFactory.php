@@ -9,7 +9,6 @@ use Monolog\Level;
 use Monolog\Logger;
 use Monolog\Processor\TagProcessor;
 use Psr\Log\LoggerInterface;
-
 use RuntimeException;
 
 final class LoggerFactory

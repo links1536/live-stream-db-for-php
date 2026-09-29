@@ -9,13 +9,13 @@ use Nyholm\Psr7Server\ServerRequestCreator;
 use Psr\Container\ContainerInterface;
 
 try {
-	/** @var ContainerInterface $container */
-	$container = require dirname(__DIR__)
-		. '/bootstrap/app.php';
+    /** @var ContainerInterface $container */
+    $container = require dirname(__DIR__)
+        . '/bootstrap/app.php';
 
-	$router = $container->get(
-		Router::class,
-	);
+    $router = $container->get(
+        Router::class,
+    );
 
     $psr17Factory = new Psr17Factory();
     $requestCreator = new ServerRequestCreator(
@@ -28,16 +28,16 @@ try {
 
     $response = $router->handle($request);
 } catch (Throwable $e) {
-	error_log(
-		(string)$e,
-	);
+    error_log(
+        (string)$e,
+    );
 
-	$response = Response::json(
-		[
-			'error' => 'Internal Server Error',
-		],
-		500,
-	);
+    $response = Response::json(
+        [
+            'error' => 'Internal Server Error',
+        ],
+        500,
+    );
 }
 
 http_response_code($response->getStatusCode());

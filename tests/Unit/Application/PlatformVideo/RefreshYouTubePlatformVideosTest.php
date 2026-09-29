@@ -57,13 +57,15 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())
             ->method('warning')
-            ->with('[YouTube 動画更新] 公開設定が未知です',
-            [
-                'platform' => 'youtube',
-                'operation' => 'platform-video-refresh',
-                'videoId' => 'video-id',
-                'privacyStatus' => 'membersOnly',
-            ]);
+            ->with(
+                '[YouTube 動画更新] 公開設定が未知です',
+                [
+                    'platform' => 'youtube',
+                    'operation' => 'platform-video-refresh',
+                    'videoId' => 'video-id',
+                    'privacyStatus' => 'membersOnly',
+                ]
+            );
 
         (new RefreshYouTubePlatformVideos(
             $platformVideoRepository,
@@ -92,13 +94,16 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())
             ->method('debug')
-            ->with('[YouTube 動画更新] 対象なし', [
-                'platform' => 'youtube',
-                'operation' => 'platform-video-refresh',
-                'registeredVideoCount' => 0,
-                'updateTargetCount' => 0,
-                'requestCount' => 0,
-            ]);
+            ->with(
+                '[YouTube 動画更新] 対象なし',
+                [
+                    'platform' => 'youtube',
+                    'operation' => 'platform-video-refresh',
+                    'registeredVideoCount' => 0,
+                    'updateTargetCount' => 0,
+                    'requestCount' => 0,
+                ]
+            );
 
         (new RefreshYouTubePlatformVideos(
             $platformVideoRepository,

@@ -11,7 +11,7 @@ interface ScheduleQueryServiceInterface
 {
     /**
      * @return array{
-     *      
+     *
      * }
      */
     public function findAllByDisplayTimeBetween(DateTimeImmutable $startLimitAt, DateTimeImmutable $endLimitAt): array;
