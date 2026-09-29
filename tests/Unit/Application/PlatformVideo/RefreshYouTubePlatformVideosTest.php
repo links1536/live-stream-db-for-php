@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Application\PlatformVideo;
 
+use App\Application\PlatformVideo\PlatformVideoMapper;
 use App\Application\PlatformVideo\RefreshYouTubePlatformVideos;
 use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
 use App\Domain\Platform\PlatformId;
@@ -13,45 +14,67 @@ use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInte
 use App\Infrastructure\Platform\YouTube\YouTubeDataApiClientInterface;
 use App\Infrastructure\Platform\YouTube\YouTubeVideo;
 use DateTimeImmutable;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
-use ReflectionMethod;
 
 final class RefreshYouTubePlatformVideosTest extends TestCase
 {
-    public static function knownPrivacyStatuses(): array
-    {
-        return [
-            '公開' => ['public', PrivacyStatus::Public],
-            '限定公開' => ['unlisted', PrivacyStatus::Unlisted],
-            '非公開' => ['private', PrivacyStatus::Private],
-        ];
-    }
-
-    #[DataProvider('knownPrivacyStatuses')]
-    public function testResolvesKnownPrivacyStatus(string $value, PrivacyStatus $expected): void
-    {
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::never())->method('warning');
-
-        self::assertSame($expected, $this->resolvePrivacyStatus($logger, 'video-id', $value));
-    }
-
     public function testResolvesUnknownPrivacyStatusAndLogsWarning(): void
     {
+        // テストデータ
+        // privacyStatusで想定していないものを設定し、Unknownになるか確認する
+        $video = new YouTubeVideo(
+            id: 'video-id',
+            channelId: 'channel-id',
+            title: 'タイトル',
+            thumbnailUrl: 'https://example.com/thumbnail.jpg',
+            privacyStatus: 'membersOnly',
+            publishedAt: null,
+            scheduledStartAt: null,
+            actualStartAt: null,
+            actualEndAt: null,
+        );
+
+        // モック作成
+        $platformVideoRepository = $this->createMock(PlatformVideoRepositoryInterface::class);
+        $updateTargetRepository = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
+        $apiClient = $this->createMock(YouTubeDataApiClientInterface::class);
+
+        // RefreshYouTubePlatformVideos::execute が呼び出す、
+        // それぞれのリポジトリのfindIdsByPlatformIdの返り値を決め打ちで指定する
+        $platformVideoRepository->method('findIdsByPlatformId')->willReturn(['video-id']);
+        $updateTargetRepository->method('findIdsByPlatformId')->willReturn([]);
+
+        $apiClient->expects(self::once())
+            ->method('findVideosByIds')
+            ->with(['video-id'])
+            ->willReturn([
+                'video-id' => $video,
+            ]);
+
+        // 想定されるログを設定
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())
             ->method('warning')
-            ->with('[YouTube 動画更新] 公開設定が未知です', [
+            ->with('[YouTube 動画更新] 公開設定が未知です',
+            [
                 'platform' => 'youtube',
                 'operation' => 'platform-video-refresh',
                 'videoId' => 'video-id',
                 'privacyStatus' => 'membersOnly',
             ]);
 
-        self::assertSame(PrivacyStatus::Unknown, $this->resolvePrivacyStatus($logger, 'video-id', 'membersOnly'));
+        (new RefreshYouTubePlatformVideos(
+            $platformVideoRepository,
+            $updateTargetRepository,
+            $apiClient,
+            $logger,
+        ))->execute();
+
+        // 実際に変換したデータのprivacyStatusがUnknownになっているか
+        $platformVideo = PlatformVideoMapper::fromYouTube($video);
+        self::assertSame(PrivacyStatus::Unknown, $platformVideo->getPrivacyStatus());
     }
 
     public function testLogsNoTargetsAndDoesNotRequestYouTubeDataApi(): void
@@ -143,18 +166,5 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         self::assertSame(PrivacyStatus::Public, $savedVideos[0]->getPrivacyStatus());
         self::assertSame(PlatformVideoStatus::Upcoming, $savedVideos[1]->getStatus());
         self::assertSame(PrivacyStatus::Unlisted, $savedVideos[1]->getPrivacyStatus());
-    }
-
-    private function resolvePrivacyStatus(LoggerInterface $logger, string $videoId, string $privacyStatus): PrivacyStatus
-    {
-        $useCase = new RefreshYouTubePlatformVideos(
-            $this->createMock(PlatformVideoRepositoryInterface::class),
-            $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class),
-            $this->createMock(YouTubeDataApiClientInterface::class),
-            $logger,
-        );
-        $method = new ReflectionMethod($useCase, 'resolvePrivacyStatus');
-
-        return $method->invoke($useCase, $videoId, $privacyStatus);
     }
 }
