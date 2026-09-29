@@ -36,5 +36,10 @@ interface PlatformWebhookSubscriptionRepositoryInterface
 
     public function save(PlatformWebhookSubscription $subscription): void;
 
+    /**
+     * @param PlatformWebhookSubscription[] $subscriptions
+     */
+    public function saveAll(array $subscriptions): void;
+
     public function delete(PlatformWebhookSubscription $subscription): void;
 }

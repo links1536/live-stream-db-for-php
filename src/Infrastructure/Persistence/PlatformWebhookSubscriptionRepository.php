@@ -199,6 +199,46 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
         ]);
     }
 
+    /**
+     * @param PlatformWebhookSubscription[] $subscriptions
+     */
+    public function saveAll(array $subscriptions): void
+    {
+        $pdo = $this->connection->getConnection();
+
+        // カラムを3件ずつ登録するので、 (?, ?, ?) を繰り返す形でつくる
+        $placeholders = implode(', ', array_fill(0, count($subscriptions), '(?, ?, ?)'));
+
+        // INSERT INTO は新規追加
+        // ON DUPLICATE KEY は主キーの競合
+        // 主キー競合時は UPDATE に切り替える
+        $stmt = $pdo->prepare(
+            sprintf(
+                'INSERT INTO platform_webhook_subscriptions (
+                    platform_id,
+                    platform_user_id,
+                    lease_expires_at
+                )
+                VALUES %s
+                ON DUPLICATE KEY UPDATE
+                    platform_id = VALUES(platform_id),
+                    platform_user_id = VALUES(platform_user_id),
+                    lease_expires_at = VALUES(lease_expires_at)',
+                $placeholders
+            )
+        );
+
+        $params = [];
+        foreach ($subscriptions as $subscription) {
+            $params[] =  $subscription->getPlatformId()->value;
+            $params[] =  $subscription->getPlatformUserId();
+            $params[] =  DatabaseDateTime::formatNullable($subscription->getExpiresAt());
+        }
+
+        // 実際の値をバインドして実行
+        $stmt->execute($params);
+    }
+
     public function delete(PlatformWebhookSubscription $subscription): void
     {
         $pdo = $this->connection->getConnection();

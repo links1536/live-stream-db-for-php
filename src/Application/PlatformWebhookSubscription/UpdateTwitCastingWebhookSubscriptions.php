@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\PlatformWebhookSubscription;
 
 use App\Domain\Platform\PlatformId;
+use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
 use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookClientInterface;
@@ -53,11 +54,12 @@ final class UpdateTwitCastingWebhookSubscriptions
             ],
         );
 
+        $subscriptions = [];
         foreach ($platformUserIds as $platformUserId) {
             $this->logger->debug(
                 '[WebSub 購読更新] 対象',
                 [
-                    'channelId' => $platformUserId,
+                    'userId' => $platformUserId,
                 ],
             );
 
@@ -73,15 +75,22 @@ final class UpdateTwitCastingWebhookSubscriptions
                         //TwitCastingWebhookType::LiveScheduleDelete,
                     ],
                 );
+                $subscriptions[] = new PlatformWebhookSubscription(
+                    PlatformId::TwitCasting,
+                    $platformUserId,
+                    null,
+                );
             } catch (Throwable $e) {
                 $this->logger->error(
                     '[WebSub 購読更新] 失敗',
                     [
-                        'channelId' => $platformUserId,
+                        'userId' => $platformUserId,
                         'exception' => $e,
                     ],
                 );
             }
         }
+
+        $this->platformWebhookSubscriptionRepository->saveAll($subscriptions);
     }
 }
