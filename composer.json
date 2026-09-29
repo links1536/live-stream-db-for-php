@@ -2,7 +2,7 @@
 	"name": "app/live-stream-db",
 	"type": "project",
 	"require": {
-		"php": "^8.3",
+		"php": "^8.5.9",
 		"ext-pdo": "*",
 		"ext-pdo_mysql": "*",
 		"monolog/monolog": "^3.12",

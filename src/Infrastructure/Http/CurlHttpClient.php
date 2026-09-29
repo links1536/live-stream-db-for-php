@@ -62,13 +62,11 @@ final class CurlHttpClient implements HttpClientInterface
 
         if ($body === false) {
             $errorMessage = curl_error($curl);
-            curl_close($curl);
 
             throw new RuntimeException($errorMessage);
         }
 
         $statusCode = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-        curl_close($curl);
 
         return new HttpResponse($statusCode, $body);
     }
