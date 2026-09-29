@@ -118,7 +118,7 @@ final class ReceiveYouTubeWebhook
                 continue;
             }
 
-            $this->logger->debug(
+            $this->logger->info(
                 'Webhook動画更新を受信',
                 [
                     'videoId' => $videoId,

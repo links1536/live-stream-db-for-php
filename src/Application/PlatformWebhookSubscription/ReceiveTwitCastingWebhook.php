@@ -91,7 +91,7 @@ final class ReceiveTwitCastingWebhook
         if (isset($response['movie'])) {
             $movie = TwitCastingApiResponseMapper::mapToMovie($response['movie']);
 
-            $this->logger->debug(
+            $this->logger->info(
                 'Webhook動画更新を受信',
                 [
                     'videoId' => $movie->getId(),
