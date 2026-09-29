@@ -38,7 +38,7 @@ final class UpdateTwitCastingWebhookSubscriptions
 
         if ($platformUserIds === []) {
             $this->logger->debug(
-                '[WebSub 購読更新] 対象なし',
+                '[Webhook 購読更新] 対象なし',
                 [
                     'targetCount' => 0,
                 ],
@@ -48,7 +48,7 @@ final class UpdateTwitCastingWebhookSubscriptions
         }
 
         $this->logger->info(
-            '[WebSub 購読更新] 開始',
+            '[Webhook 購読更新] 開始',
             [
                 'targetCount' => count($platformUserIds),
             ],
@@ -57,7 +57,7 @@ final class UpdateTwitCastingWebhookSubscriptions
         $subscriptions = [];
         foreach ($platformUserIds as $platformUserId) {
             $this->logger->debug(
-                '[WebSub 購読更新] 対象',
+                '[Webhook 購読更新] 対象',
                 [
                     'userId' => $platformUserId,
                 ],
@@ -82,7 +82,7 @@ final class UpdateTwitCastingWebhookSubscriptions
                 );
             } catch (Throwable $e) {
                 $this->logger->error(
-                    '[WebSub 購読更新] 失敗',
+                    '[Webhook 購読更新] 失敗',
                     [
                         'userId' => $platformUserId,
                         'exception' => $e,
