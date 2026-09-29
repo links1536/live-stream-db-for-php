@@ -8,7 +8,7 @@ use App\Http\Controller\TwitCastingWebhookController;
 return [
     [
         'method' => 'GET',
-        'path' => '/webhooks/youtube',
+        'path' => '/api/webhooks/youtube',
         'handler' => [
             YouTubeWebhookController::class,
             'verify',
@@ -16,7 +16,7 @@ return [
     ],
     [
         'method' => 'POST',
-        'path' => '/webhooks/youtube',
+        'path' => '/api/webhooks/youtube',
         'handler' => [
             YouTubeWebhookController::class,
             'receive',
@@ -24,7 +24,7 @@ return [
     ],
     [
         'method' => 'POST',
-        'path' => '/webhooks/twitcasting',
+        'path' => '/api/webhooks/twitcasting',
         'handler' => [
             TwitCastingWebhookController::class,
             'receive',
