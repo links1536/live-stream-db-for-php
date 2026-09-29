@@ -6,16 +6,19 @@ declare(strict_types=1);
 use App\Console\Command\UpdateYouTubePlatformUsersCommand;
 use App\Console\Command\UpdateYouTubePlatformVideosCommand;
 use App\Console\Command\UpdateYouTubeWebhookSubscriptionCommand;
+use App\Console\Command\ForceUpdateYouTubeWebhookSubscriptionCommand;
 
 use App\Console\Command\UpdateTwitCastingPlatformUsersCommand;
 use App\Console\Command\GetTwitCastingPlatformVideosCommand;
 
 use App\Console\Command\UpdateTwitCastingPlatformVideosCommand;
 use App\Console\Command\UpdateTwitCastingWebhookSubscriptionCommand;
+use App\Console\Command\ForceUpdateTwitCastingWebhookSubscriptionCommand;
 
 use App\Console\Command\UpdateAllPlatformUsersCommand;
 use App\Console\Command\UpdateAllPlatformVideosCommand;
 use App\Console\Command\UpdateAllPlatformWebhookSubscriptionCommand;
+use App\Console\Command\ForceUpdateAllPlatformWebhookSubscriptionCommand;
 use App\Console\Command\DeleteExpiredPlatformVideosCommand;
 
 use Psr\Container\ContainerInterface;
@@ -52,6 +55,13 @@ switch ($commandName) {
 
         exit($command->execute());
 
+    case 'youtube:webhook-subscriptions:force-update':
+        $command = $container->get(
+            ForceUpdateYouTubeWebhookSubscriptionCommand::class,
+        );
+
+        exit($command->execute());
+
 
     /**
      * TwitCasting
@@ -84,6 +94,13 @@ switch ($commandName) {
 
         exit($command->execute());
 
+    case 'twitcasting:webhook-subscriptions:force-update':
+        $command = $container->get(
+            ForceUpdateTwitCastingWebhookSubscriptionCommand::class,
+        );
+
+        exit($command->execute());
+
 
     /**
      * 全プラットフォーム
@@ -112,6 +129,11 @@ switch ($commandName) {
     case 'all:webhook-subscriptions:update':
         $command = $container->get(
             UpdateAllPlatformWebhookSubscriptionCommand::class,
+        );
+
+    case 'all:webhook-subscriptions:force-update':
+        $command = $container->get(
+            ForceUpdateAllPlatformWebhookSubscriptionCommand::class,
         );
 
         exit($command->execute());

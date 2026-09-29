@@ -48,6 +48,32 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
     }
 
     /**
+     * @return string[]
+     */
+    public function findPlatformUserIdsByPlatformId(PlatformId $platformId): array
+    {
+        $pdo = $this->connection->getConnection();
+        $stmt = $pdo->prepare(
+            'SELECT
+                platform_user_id
+            FROM platform_users
+            WHERE platform_id = :platform_id'
+        );
+
+        // 値をバインド
+        $stmt->execute([
+            'platform_id' => $platformId->value,
+        ]);
+
+        // 結果を取得
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return array_map(
+            fn (array $row): string => $row['platform_user_id'],
+            $rows,
+        );
+    }
+
+    /**
      * @return PlatformUser[]
      */
     public function findAllByTalentId(string $talentId): array
