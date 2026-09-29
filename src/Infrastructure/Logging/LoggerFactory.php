@@ -10,11 +10,31 @@ use Monolog\Logger;
 use Monolog\Processor\TagProcessor;
 use Psr\Log\LoggerInterface;
 
+use RuntimeException;
+
 final class LoggerFactory
 {
     public function create(): LoggerInterface
     {
         $logger = new Logger('live-stream-db');
+
+        $levelName = strtolower(
+            getenv('LOG_LEVEL') ?: 'debug',
+        );
+
+        $level = match ($levelName) {
+            'debug' => Level::Debug,
+            'info' => Level::Info,
+            'notice' => Level::Notice,
+            'warning' => Level::Warning,
+            'error' => Level::Error,
+            'critical' => Level::Critical,
+            'alert' => Level::Alert,
+            'emergency' => Level::Emergency,
+            default => throw new RuntimeException(
+                "Unsupported LOG_LEVEL: {$levelName}",
+            ),
+        };
 
         $logger->pushProcessor(
             new TagProcessor([
@@ -24,7 +44,7 @@ final class LoggerFactory
         $logger->pushHandler(
             new StreamHandler(
                 'php://stderr',
-                Level::Debug,
+                $level,
             ),
         );
 
