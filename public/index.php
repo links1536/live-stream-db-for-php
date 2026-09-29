@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Cors\CorsPolicy;
 use App\Http\Response;
 use App\Http\Router;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -26,7 +27,14 @@ try {
     );
     $request = $requestCreator->fromGlobals();
 
-    $response = $router->handle($request);
+    $corsAllowedOrigins = getenv('CORS_ALLOWED_ORIGINS');
+    $corsPolicy = CorsPolicy::fromCommaSeparatedOrigins(
+        $corsAllowedOrigins === false ? '' : $corsAllowedOrigins,
+    );
+    $preflightResponse = $corsPolicy->createPreflightResponse($request);
+
+    $response = $preflightResponse
+        ?? $router->handle($request);
 } catch (Throwable $e) {
     error_log(
         (string)$e,
@@ -38,6 +46,10 @@ try {
         ],
         500,
     );
+}
+
+if (isset($corsPolicy, $request)) {
+    $response = $corsPolicy->apply($request, $response);
 }
 
 http_response_code($response->getStatusCode());
