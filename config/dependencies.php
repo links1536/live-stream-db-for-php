@@ -52,6 +52,9 @@ use App\Infrastructure\Persistence\PlatformWebhookSubscriptionRepository;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Infrastructure\Persistence\PlatformVideoUpdateTargetRepository;
 
+use App\Application\Schedule\ScheduleQueryServiceInterface;
+use App\Infrastructure\Persistence\ScheduleQueryService;
+
 $getRequiredEnv = static function (string $name): string {
 	$value = getenv($name);
 
@@ -208,6 +211,10 @@ return [
 
 	PlatformVideoUpdateTargetRepositoryInterface::class => autowire(
 		PlatformVideoUpdateTargetRepository::class,
+	),
+
+	ScheduleQueryServiceInterface::class => autowire(
+		ScheduleQueryService::class,
 	),
 
 	//==========================================
