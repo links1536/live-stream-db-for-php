@@ -24,6 +24,20 @@ final class ReceiveYouTubeWebhookTest extends TestCase
         self::assertSame(400, $response->getStatusCode());
     }
 
+    public function testReturnsOkWhenFeedHasNoEntry(): void
+    {
+        $repository = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
+        $repository->expects(self::never())->method('save');
+        $repository->expects(self::never())->method('saveAll');
+
+        $response = $this->createUseCase($repository)->execute(
+            '<feed xmlns="http://www.w3.org/2005/Atom"/>',
+            null,
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+    }
+
     public function testReturnsForbiddenForInvalidSignature(): void
     {
         $body = $this->feed('video-1');

@@ -37,6 +37,45 @@ final class VerifyYouTubeWebhookSubscriptionTest extends TestCase
         self::assertSame(403, $response->getStatusCode());
     }
 
+    public function testReturnsNotFoundWhenModeIsNotSubscribe(): void
+    {
+        $repository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
+        $repository->expects(self::never())->method('save');
+
+        $response = $this->createUseCase($repository)->execute(array_replace(
+            $this->validRequestParameters(),
+            ['hub_mode' => 'unsubscribe'],
+        ));
+
+        self::assertSame(404, $response->getStatusCode());
+    }
+
+    public function testReturnsBadRequestWhenLeaseSecondsIsInvalid(): void
+    {
+        $repository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
+        $repository->expects(self::never())->method('save');
+
+        $response = $this->createUseCase($repository)->execute(array_replace(
+            $this->validRequestParameters(),
+            ['hub_lease_seconds' => '0'],
+        ));
+
+        self::assertSame(400, $response->getStatusCode());
+    }
+
+    public function testReturnsNotFoundWhenTopicIsNotYouTubeFeed(): void
+    {
+        $repository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
+        $repository->expects(self::never())->method('save');
+
+        $response = $this->createUseCase($repository)->execute(array_replace(
+            $this->validRequestParameters(),
+            ['hub_topic' => 'https://example.com/feed'],
+        ));
+
+        self::assertSame(404, $response->getStatusCode());
+    }
+
     public function testSavesSubscriptionAndReturnsChallenge(): void
     {
         $repository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
