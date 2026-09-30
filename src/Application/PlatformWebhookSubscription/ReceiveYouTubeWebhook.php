@@ -14,6 +14,7 @@ use App\Http\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use DateTimeImmutable;
+use LibXMLError;
 use SimpleXMLElement;
 
 // App\Application\PlatformWebhookSubscription\ReceiveYouTubeWebhook
@@ -42,6 +43,7 @@ final class ReceiveYouTubeWebhook
 
         // 生データ取得（※署名検証のため加工禁止）
         if ($rawBody === '') {
+            $this->logger->error('ボディが空です');
             return Response::text('', 400);
         }
 
@@ -80,8 +82,24 @@ final class ReceiveYouTubeWebhook
         libxml_use_internal_errors(true);
         $xml = simplexml_load_string($rawBody);
         if ($xml === false) {
+            $errors = array_map(
+                static fn (LibXMLError $error): array => [
+                    'level' => $error->level,
+                    'code' => $error->code,
+                    'line' => $error->line,
+                    'column' => $error->column,
+                    'message' => trim($error->message),
+                ],
+                libxml_get_errors(),
+            );
+
+            $this->logger->error(
+                'Webhook XMLの解析に失敗',
+                [
+                    'errors' => $errors,
+                ],
+            );
             libxml_clear_errors();
-            $this->logger->error('Webhook XMLの解析に失敗');
             return Response::text('', 400);
         }
 
@@ -96,6 +114,7 @@ final class ReceiveYouTubeWebhook
 
         $entries = $xml->entry;
         if ($this->invalidNode($entries)) {
+            $this->logger->error('entryがありません');
             return Response::text('', 200);
         }
 
@@ -108,6 +127,12 @@ final class ReceiveYouTubeWebhook
                 $this->invalidNode($videoIdNodes)
                 || $this->invalidNode($updatedNodes)
             ) {
+                if ($this->invalidNode($videoIdNodes)) {
+                    $this->logger->error('yt:videoIdがありません');
+                }
+                if ($this->invalidNode($updatedNodes)) {
+                    $this->logger->error('updatedがありません');
+                }
                 continue;
             }
 
@@ -115,6 +140,12 @@ final class ReceiveYouTubeWebhook
             $updatedAt = trim((string)$updatedNodes[0]);
 
             if ($videoId === '' || $updatedAt === '') {
+                if ($videoId === '') {
+                    $this->logger->error('yt:videoIdが空です');
+                }
+                if ($updatedAt === '') {
+                    $this->logger->error('updatedが空です');
+                }
                 continue;
             }
 
