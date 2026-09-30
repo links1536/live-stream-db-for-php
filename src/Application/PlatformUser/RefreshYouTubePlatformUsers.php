@@ -18,6 +18,8 @@ final class RefreshYouTubePlatformUsers
 {
     private const int MAX_CHANNEL_IDS_PER_REQUEST = 50;
 
+    private LoggerInterface $logger;
+
     public function __construct(
         private TalentRepositoryInterface $talentRepository,
         private PlatformUserRepositoryInterface $platformUserRepository,
@@ -29,8 +31,6 @@ final class RefreshYouTubePlatformUsers
             'operation' => 'platform-user-refresh',
         ]);
     }
-
-    private LoggerInterface $logger;
 
     public function execute(): void
     {

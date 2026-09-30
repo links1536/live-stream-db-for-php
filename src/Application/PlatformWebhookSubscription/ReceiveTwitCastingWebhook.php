@@ -19,6 +19,8 @@ use RuntimeException;
 // App\Application\PlatformWebhookSubscription\ReceiveTwitCastingWebhook
 final class ReceiveTwitCastingWebhook
 {
+    private LoggerInterface $logger;
+
     public function __construct(
         private TwitCastingWebhookConfig $webhookConfig,
         private PlatformVideoRepositoryInterface $platformVideoRepository,
@@ -29,8 +31,6 @@ final class ReceiveTwitCastingWebhook
             'operation' => 'webhook-receive',
         ]);
     }
-
-    private LoggerInterface $logger;
 
     public function execute(
         string $rawBody,

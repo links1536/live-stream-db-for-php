@@ -14,6 +14,8 @@ use Throwable;
 // App\Application\PlatformWebhookSubscription\ForceUpdateYouTubeWebhookSubscriptions
 final class ForceUpdateYouTubeWebhookSubscriptions
 {
+    private LoggerInterface $logger;
+
     public function __construct(
         private PlatformUserRepositoryInterface $platformUserRepository,
         private YouTubeWebSubClientInterface $youTubeWebSubClient,
@@ -25,7 +27,6 @@ final class ForceUpdateYouTubeWebhookSubscriptions
         ]);
     }
 
-    private LoggerInterface $logger;
     public function execute(): void
     {
         // 全IDに対して強制更新をかける

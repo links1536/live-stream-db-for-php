@@ -20,6 +20,8 @@ use SimpleXMLElement;
 // App\Application\PlatformWebhookSubscription\ReceiveYouTubeWebhook
 final class ReceiveYouTubeWebhook
 {
+    private LoggerInterface $logger;
+
     public function __construct(
         private YouTubeWebhookConfig $webhookConfig,
         private PlatformVideoUpdateTargetRepositoryInterface $platformVideoUpdateTargetRepository,
@@ -30,8 +32,6 @@ final class ReceiveYouTubeWebhook
             'operation' => 'webhook-receive',
         ]);
     }
-
-    private LoggerInterface $logger;
 
     public function execute(
         string $rawBody,

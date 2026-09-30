@@ -16,6 +16,8 @@ use Throwable;
 // App\Application\PlatformWebhookSubscription\UpdateTwitCastingWebhookSubscriptions
 final class UpdateTwitCastingWebhookSubscriptions
 {
+    private LoggerInterface $logger;
+
     public function __construct(
         private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
         private TwitCastingWebhookClientInterface $twitCastingWebhookClient,
@@ -27,7 +29,6 @@ final class UpdateTwitCastingWebhookSubscriptions
         ]);
     }
 
-    private LoggerInterface $logger;
     public function execute(): void
     {
         // TwitCasting Webhook は有効期限を持たないため、未登録のチャンネルだけを対象にする。

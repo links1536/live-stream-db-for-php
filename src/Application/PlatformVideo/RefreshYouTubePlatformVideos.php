@@ -19,6 +19,8 @@ final class RefreshYouTubePlatformVideos
 {
     private const int MAX_CHANNEL_IDS_PER_REQUEST = 50;
 
+    private LoggerInterface $logger;
+
     public function __construct(
         private PlatformVideoRepositoryInterface $platformVideoRepository,
         private PlatformVideoUpdateTargetRepositoryInterface $platformVideoUpdateTargetRepository,
@@ -31,7 +33,6 @@ final class RefreshYouTubePlatformVideos
         ]);
     }
 
-    private LoggerInterface $logger;
     public function execute(): void
     {
         // 既にDBへ登録されている動画情報を取得

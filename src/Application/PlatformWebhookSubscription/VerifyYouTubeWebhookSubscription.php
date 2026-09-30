@@ -19,6 +19,8 @@ use Psr\Log\LoggerInterface;
 // App\Application\PlatformWebhookSubscription\VerifyYouTubeWebhookSubscription
 final class VerifyYouTubeWebhookSubscription
 {
+    private LoggerInterface $logger;
+
     public function __construct(
         private YouTubeWebhookConfig $webhookConfig,
         private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
@@ -30,7 +32,6 @@ final class VerifyYouTubeWebhookSubscription
         ]);
     }
 
-    private LoggerInterface $logger;
     /**
      * @param array<string, mixed> $queryParameters
      */

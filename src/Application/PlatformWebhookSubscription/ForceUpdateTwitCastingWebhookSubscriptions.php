@@ -17,6 +17,8 @@ use Throwable;
 // App\Application\PlatformWebhookSubscription\ForceUpdateTwitCastingWebhookSubscriptions
 final class ForceUpdateTwitCastingWebhookSubscriptions
 {
+    private LoggerInterface $logger;
+
     public function __construct(
         private PlatformUserRepositoryInterface $platformUserRepository,
         private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
@@ -29,7 +31,6 @@ final class ForceUpdateTwitCastingWebhookSubscriptions
         ]);
     }
 
-    private LoggerInterface $logger;
     public function execute(): void
     {
         // 全IDに対して強制更新をかける

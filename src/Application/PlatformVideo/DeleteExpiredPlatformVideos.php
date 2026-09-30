@@ -15,6 +15,8 @@ final class DeleteExpiredPlatformVideos
 {
     private const RETENTION_DAYS = 2;
 
+    private LoggerInterface $logger;
+
     public function __construct(
         private PlatformVideoRepositoryInterface $platformVideoRepository,
         LoggerInterface $logger,
@@ -23,8 +25,6 @@ final class DeleteExpiredPlatformVideos
             'operation' => 'platform-video-expiration-delete',
         ]);
     }
-
-    private LoggerInterface $logger;
 
     public function execute(): void
     {

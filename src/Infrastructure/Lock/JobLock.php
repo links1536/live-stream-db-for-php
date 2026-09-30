@@ -13,6 +13,8 @@ final class JobLock
 {
     private ?JobLockName $lockName = null;
 
+    private LoggerInterface $logger;
+
     public function __construct(
         private Connection $connection,
         LoggerInterface $logger,
@@ -22,7 +24,6 @@ final class JobLock
         ]);
     }
 
-    private LoggerInterface $logger;
     public function acquire(JobLockName $lockName): bool
     {
         if ($this->lockName !== null) {

@@ -19,6 +19,8 @@ use Throwable;
 
 final class RefreshTwitCastingPlatformVideos
 {
+    private LoggerInterface $logger;
+
     public function __construct(
         private PlatformUserRepositoryInterface $platformUserRepository,
         private PlatformVideoRepositoryInterface $platformVideoRepository,
@@ -32,7 +34,6 @@ final class RefreshTwitCastingPlatformVideos
         ]);
     }
 
-    private LoggerInterface $logger;
     public function executeAllVideos(): void
     {
         // 既にDBへ登録されているTwitCastingユーザーを取得

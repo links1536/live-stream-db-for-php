@@ -13,6 +13,8 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
 {
     private const string TOPIC_URL = 'https://www.youtube.com/feeds/videos.xml';
 
+    private LoggerInterface $logger;
+
     public function __construct(
         private YouTubeWebhookConfig $config,
         private HttpClientInterface $httpClient,
@@ -26,8 +28,6 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
             ],
         );
     }
-
-    private LoggerInterface $logger;
 
     public function subscribe(
         string $channelId,

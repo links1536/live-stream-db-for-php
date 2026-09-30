@@ -16,6 +16,8 @@ use Throwable;
 
 final class RefreshTwitCastingPlatformUsers
 {
+    private LoggerInterface $logger;
+
     public function __construct(
         private TalentRepositoryInterface $talentRepository,
         private PlatformUserRepositoryInterface $platformUserRepository,
@@ -27,8 +29,6 @@ final class RefreshTwitCastingPlatformUsers
             'operation' => 'platform-user-refresh',
         ]);
     }
-
-    private LoggerInterface $logger;
 
     public function execute(): void
     {

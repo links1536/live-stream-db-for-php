@@ -17,6 +17,8 @@ use Throwable;
 // App\Application\PlatformWebhookSubscription\UpdateYouTubeWebhookSubscriptions
 final class UpdateYouTubeWebhookSubscriptions
 {
+    private LoggerInterface $logger;
+
     public function __construct(
         private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
         private YouTubeWebhookConfig $youTubeWebSubConfig,
@@ -29,7 +31,6 @@ final class UpdateYouTubeWebhookSubscriptions
         ]);
     }
 
-    private LoggerInterface $logger;
     public function execute(): void
     {
         // 既にDBへ登録されているYouTubeチャンネルを対象に、未登録か指定した日時に期限切れになっているチャンネルを探す
