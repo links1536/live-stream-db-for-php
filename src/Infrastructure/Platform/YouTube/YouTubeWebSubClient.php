@@ -11,7 +11,7 @@ use RuntimeException;
 
 final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
 {
-    private const string TOPIC_URL = 'https://www.youtube.com/feeds/videos.xml';
+    private const string TOPIC_URL = 'https://www.youtube.com/xml/feeds/videos.xml';
 
     private LoggerInterface $logger;
 

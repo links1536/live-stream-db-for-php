@@ -107,12 +107,24 @@ final class VerifyYouTubeWebhookSubscription
 
         // hub.topicからchannel_idを抽出
         $topicParts = parse_url($topic);
+        if ($topicParts === false) {
+            $this->logger->warning(
+                'WebSub検証リクエストのtopicのパースに失敗しました',
+                [
+                    'topic' => $topic,
+                ]
+            );
 
+            return Response::text('', 404);
+        }
+
+        $topicScheme = $topicParts['scheme'] ?? null;
+        $topicHost = $topicParts['host'] ?? null;
+        $topicPath = $topicParts['path'] ?? null;
         if (
-            ($topicParts === false)
-            || ($topicParts['scheme'] ?? null) !== 'https'
-            || ($topicParts['host'] ?? null) !== 'www.youtube.com'
-            || ($topicParts['path'] ?? null) !== '/feeds/videos.xml'
+            $topicScheme !== 'https'
+            || $topicHost !== 'www.youtube.com'
+            || ($topicPath !== '/feeds/videos.xml' && $topicPath !== '/xml/feeds/videos.xml')
         ) {
             $this->logger->warning(
                 'WebSub検証リクエストのtopicが不正です',
