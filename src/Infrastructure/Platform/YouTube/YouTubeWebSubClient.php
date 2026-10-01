@@ -126,7 +126,7 @@ final class YouTubeWebSubClient implements YouTubeWebSubClientInterface
             );
         }
 
-        $this->logger->debug(
+        $this->logger->info(
             '[WebSub] 購読成功',
             [
                 'channelId' => $channelId,
