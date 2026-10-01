@@ -34,4 +34,28 @@ final class ScheduleControllerTest extends TestCase
         self::assertIsString($body['updated_at']);
         self::assertSame($schedules, $body['all_schedules']);
     }
+
+    public function testReturnsSchedulesForAgencyAsJson(): void
+    {
+        $schedules = [['video_id' => 'video-1', 'agency' => 'hololive']];
+        $queryService = $this->createMock(ScheduleQueryServiceInterface::class);
+        $queryService->expects(self::once())
+            ->method('findAllByAgencyIdAndDisplayTimeBetween')
+            ->with(
+                'hololive',
+                self::isInstanceOf(DateTimeImmutable::class),
+                self::isInstanceOf(DateTimeImmutable::class),
+            )
+            ->willReturn($schedules);
+
+        $response = (new ScheduleController(new GetSchedules($queryService)))
+            ->indexByAgencyId(
+                new ServerRequest('GET', '/api/agencies/hololive/schedules'),
+                'hololive',
+            );
+
+        self::assertSame(200, $response->getStatusCode());
+        $body = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame($schedules, $body['all_schedules']);
+    }
 }

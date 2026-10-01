@@ -20,4 +20,16 @@ final class GetSchedules
 
         return $schedules;
     }
+
+    public function executeByAgencyId(
+        string $agencyId,
+        DateTimeImmutable $startLimitAt,
+        DateTimeImmutable $endLimitAt,
+    ): array {
+        return $this->scheduleQueryService->findAllByAgencyIdAndDisplayTimeBetween(
+            $agencyId,
+            $startLimitAt,
+            $endLimitAt,
+        );
+    }
 }

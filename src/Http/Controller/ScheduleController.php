@@ -23,12 +23,33 @@ final class ScheduleController
 
     public function index(ServerRequestInterface $request): ResponseInterface
     {
+        [$startLimitAt, $endLimitAt] = $this->getScheduleLimitTimes();
+        $schedules = $this->getSchedules->execute($startLimitAt, $endLimitAt);
+
+        return $this->createResponse($schedules);
+    }
+
+    public function indexByAgencyId(
+        ServerRequestInterface $request,
+        string $agencyId,
+    ): ResponseInterface {
+        [$startLimitAt, $endLimitAt] = $this->getScheduleLimitTimes();
+        $schedules = $this->getSchedules->executeByAgencyId(
+            $agencyId,
+            $startLimitAt,
+            $endLimitAt,
+        );
+
+        return $this->createResponse($schedules);
+    }
+
+    /**
+     * @return array{0: DateTimeImmutable, 1: DateTimeImmutable}
+     */
+    private function getScheduleLimitTimes(): array
+    {
         $jst = new DateTimeZone('Asia/Tokyo');
         $utc = new DateTimeZone('UTC');
-
-        // 更新日時は今日を使用する
-        $now = new DateTimeImmutable('now', $utc);
-        $iso8601 = $now->format('Y-m-d\TH:i:s') . 'Z';
 
         // 2日前のJST 0:00より前に終了した配信を削除対象とする
         $today = new DateTimeImmutable('today', $jst);
@@ -39,7 +60,17 @@ final class ScheduleController
             ->modify('+' . self::END_AT_DAYS . ' days')
             ->setTimezone($utc);
 
-        $schedules = $this->getSchedules->execute($startLimitAt, $endLimitAt);
+        return [$startLimitAt, $endLimitAt];
+    }
+
+    /**
+     * @param array<array<string, mixed>> $schedules
+     */
+    private function createResponse(array $schedules): ResponseInterface
+    {
+        // 更新日時は現在時刻を使用する
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $iso8601 = $now->format('Y-m-d\TH:i:s') . 'Z';
 
         return Response::json([
             "updated_at" => $iso8601,

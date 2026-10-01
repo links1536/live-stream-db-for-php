@@ -13,4 +13,12 @@ return [
             'index',
         ],
     ],
+    [
+        'method' => 'GET',
+        'path' => '/api/agencies/{agencyId}/schedules',
+        'handler' => [
+            ScheduleController::class,
+            'indexByAgencyId',
+        ],
+    ],
 ];
