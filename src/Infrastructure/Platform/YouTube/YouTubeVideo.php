@@ -14,6 +14,7 @@ final class YouTubeVideo
         private string $title,
         private string $thumbnailUrl,
         private string $privacyStatus,
+        private bool $isLiveStreaming,
         private ?DateTimeImmutable $publishedAt,
         private ?DateTimeImmutable $scheduledStartAt,
         private ?DateTimeImmutable $actualStartAt,
@@ -44,6 +45,11 @@ final class YouTubeVideo
     public function getPrivacyStatus(): string
     {
         return $this->privacyStatus;
+    }
+
+    public function getIsLiveStreaming(): bool
+    {
+        return $this->isLiveStreaming;
     }
 
     public function getPublishedAt(): ?DateTimeImmutable

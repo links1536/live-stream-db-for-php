@@ -23,12 +23,13 @@ final class PlatformVideoMapper
             $video->getPrivacyStatus(),
         );
 
-        if ($video->getActualEndAt() !== null) {
-            $status = PlatformVideoStatus::LiveEnded;
-        } elseif ($video->getActualStartAt() !== null) {
-            $status = PlatformVideoStatus::Live;
-        } elseif ($video->getScheduledStartAt() !== null) {
+        if ($video->getIsLiveStreaming() === true) {
             $status = PlatformVideoStatus::Upcoming;
+            if ($video->getActualEndAt() !== null) {
+                $status = PlatformVideoStatus::LiveEnded;
+            } elseif ($video->getActualStartAt() !== null) {
+                $status = PlatformVideoStatus::Live;
+            }
         }
 
         return new PlatformVideo(

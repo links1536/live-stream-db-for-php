@@ -71,6 +71,7 @@ final class YouTubeDataApiResponseMapper
             $thumbnails,
         );
 
+        $isLiveStreaming = isset($item['liveStreamingDetails']);
         $liveStreamingDetails =  $item['liveStreamingDetails'] ?? [];
         $scheduledStartAt = $liveStreamingDetails["scheduledStartTime"] ?? null;
         $actualStartAt = $liveStreamingDetails["actualStartTime"] ?? null;
@@ -82,6 +83,7 @@ final class YouTubeDataApiResponseMapper
             title: $title,
             thumbnailUrl: $thumbnailUrl,
             privacyStatus: $privacyStatus,
+            isLiveStreaming: $isLiveStreaming,
             publishedAt: DatabaseDateTime::parseNullable($publishedAt),
             scheduledStartAt: DatabaseDateTime::parseNullable($scheduledStartAt),
             actualStartAt: DatabaseDateTime::parseNullable($actualStartAt),
