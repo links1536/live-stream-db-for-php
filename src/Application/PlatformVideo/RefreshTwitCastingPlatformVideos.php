@@ -122,7 +122,7 @@ final class RefreshTwitCastingPlatformVideos
                             'exception' => $e,
                         ],
                     );
-                return;
+                continue;
             }
         }
 
