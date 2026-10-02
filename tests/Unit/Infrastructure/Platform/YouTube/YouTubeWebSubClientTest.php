@@ -25,7 +25,7 @@ final class YouTubeWebSubClientTest extends TestCase
                 self::assertSame('https://hub.example.com/subscribe', $url);
                 self::assertSame('https://example.com/webhook', $parameters['hub_callback']);
                 self::assertSame('subscribe', $parameters['hub_mode']);
-                self::assertSame('https://www.youtube.com/feeds/videos.xml?channel_id=channel-1', $parameters['hub_topic']);
+                self::assertSame('https://www.youtube.com/xml/feeds/videos.xml?channel_id=channel-1', $parameters['hub_topic']);
                 self::assertSame('verify-token', $parameters['hub_verify_token']);
                 self::assertSame('secret', $parameters['hub_secret']);
                 self::assertSame([
