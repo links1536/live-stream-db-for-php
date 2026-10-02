@@ -41,6 +41,11 @@ interface PlatformVideoRepositoryInterface
 
     public function delete(PlatformVideo $video): void;
 
+    /**
+     * @param string[] $videoIds,
+     */
+    public function deletByVideoIds(PlatformId $platformId, array $videoIds): void;
+
     public function deleteExpired(
         DateTimeImmutable $videoExpiredBefore,
         DateTimeImmutable $liveExpiredBefore,

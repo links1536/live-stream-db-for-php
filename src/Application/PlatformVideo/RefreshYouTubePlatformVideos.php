@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace App\Application\PlatformVideo;
 
 use App\Domain\Platform\PlatformId;
-use App\Domain\PlatformVideo\PlatformVideo;
-use App\Domain\PlatformVideo\PlatformVideoStatus;
+use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
 use App\Domain\PlatformVideo\PrivacyStatus;
 use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
@@ -22,6 +21,7 @@ final class RefreshYouTubePlatformVideos
     private LoggerInterface $logger;
 
     public function __construct(
+        private PlatformUserRepositoryInterface $platformUserRepository,
         private PlatformVideoRepositoryInterface $platformVideoRepository,
         private PlatformVideoUpdateTargetRepositoryInterface $platformVideoUpdateTargetRepository,
         private YouTubeDataApiClientInterface $youTubeDataApiClient,
@@ -35,6 +35,13 @@ final class RefreshYouTubePlatformVideos
 
     public function execute(): void
     {
+        // 判定用にユーザーIDを取得
+        $platformUserIds = $this->platformUserRepository->findPlatformUserIdsByPlatformId(PlatformId::YouTube);
+        $registeredChannelIds = array_fill_keys(
+            $platformUserIds,
+            true,
+        );
+
         // 既にDBへ登録されている動画情報を取得
         $platformVideoIds = $this->platformVideoRepository->findIdsByPlatformId(PlatformId::YouTube);
         $updateTargetIds = $this->platformVideoUpdateTargetRepository->findIdsByPlatformId(PlatformId::YouTube);
@@ -62,16 +69,16 @@ final class RefreshYouTubePlatformVideos
         );
 
         foreach ($chunks as $videoIdChunk) {
-            $this->updatePlatformVideos($videoIdChunk);
+            $this->updatePlatformVideos($registeredChannelIds, $videoIdChunk);
         }
     }
 
     /**
+     * @param array<string, true> $registeredChannelIds
      * @param string[] $platformVideoIds
      */
-    private function updatePlatformVideos(array $platformVideoIds): void
+    private function updatePlatformVideos(array $registeredChannelIds, array $platformVideoIds): void
     {
-
         $this->logger->debug(
             '[YouTube 動画更新] 一括開始',
             [
@@ -94,6 +101,7 @@ final class RefreshYouTubePlatformVideos
 
         $platformVideos = [];
         $receivedIds = [];
+        $deleteIds = [];
 
         foreach ($platformVideoIds as $platformVideoId) {
             $video = $videos[$platformVideoId] ?? null;
@@ -105,7 +113,23 @@ final class RefreshYouTubePlatformVideos
                         'videoId' => $platformVideoId,
                     ],
                 );
+                $deleteIds[] = $platformVideoId;
+                continue;
+            }
 
+            // とりあえず受信はできたので、DBから消す
+            $receivedIds[] = $video->getId();
+
+            // 管理対象チェック
+            $channelId = $video->getChannelId();
+            if (!isset($registeredChannelIds[$channelId])) {
+                $this->logger->warning(
+                    '[YouTube 動画更新] 管理対象外のチャンネルです',
+                    [
+                        'videoId' => $platformVideoId,
+                        'channelId' => $channelId,
+                    ],
+                );
                 continue;
             }
 
@@ -131,10 +155,12 @@ final class RefreshYouTubePlatformVideos
                 ],
             );
 
-            $receivedIds[] = $video->getId();
             $platformVideos[] = $platformVideo;
         }
 
+        // 削除適用 → 更新適用 → 強制更新の対象から削除
+        // YouTubeは削除されたらなるべく早く適用する必要があるため
+        $this->platformVideoRepository->deletByVideoIds(PlatformId::YouTube, $deleteIds);
         $this->platformVideoRepository->saveAll($platformVideos);
         $this->platformVideoUpdateTargetRepository->deleteAllByPlatformIdAndVideoIds(PlatformId::YouTube, $receivedIds);
 

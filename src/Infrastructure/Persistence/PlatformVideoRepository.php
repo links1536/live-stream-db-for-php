@@ -308,6 +308,37 @@ final class PlatformVideoRepository implements PlatformVideoRepositoryInterface
         ]);
     }
 
+    /**
+     * @param string[] $videoIds,
+     */
+    public function deletByVideoIds(PlatformId $platformId, array $videoIds): void
+    {
+        if ($videoIds === []) {
+            return;
+        }
+
+        $pdo = $this->connection->getConnection();
+
+        $placeholders = substr(str_repeat(',?', count($videoIds)), 1);
+        $stmt = $pdo->prepare(
+            sprintf(
+                'DELETE FROM platform_videos
+                WHERE platform_id = ?
+                    AND video_id IN (%s)',
+                $placeholders
+            )
+        );
+
+        $params = [];
+        $params[] =  $platformId->value;
+        foreach ($videoIds as $videoId) {
+            $params[] =  $videoId;
+        }
+
+        // 実際の値をバインドして実行
+        $stmt->execute($params);
+    }
+
     public function deleteExpired(
         DateTimeImmutable $videoExpiredBefore,
         DateTimeImmutable $liveExpiredBefore,
