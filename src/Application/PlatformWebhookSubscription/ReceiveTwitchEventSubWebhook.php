@@ -93,6 +93,8 @@ final class ReceiveTwitchEventSubWebhook
             return $this->onReceiveVerifyWebhook($receiveData);
         } elseif ($messageType == 'revocation') {
             return $this->onReceiveRevocation($receiveData);
+        } elseif ($messageType == 'notification') {
+            return $this->onReceiveNotification($receiveData);
         }
 
         $this->logger->warning(
@@ -198,6 +200,80 @@ final class ReceiveTwitchEventSubWebhook
                 TwitchWebhookType::from($eventType),
             ],
         );
+
+        return Response::text('', 204);
+    }
+
+    private function onReceiveNotification(array $receiveData): ResponseInterface
+    {
+        /*
+            {
+                "subscription": {
+                    "id": "f1c2a387-161a-49f9-a165-0f21d7a4e1c4",
+                    "type": "stream.offline",
+                    "version": "1",
+                    "status": "enabled",
+                    "cost": 0,
+                    "condition": {
+                        "broadcaster_user_id": "1337"
+                    },
+                    "created_at": "2019-11-16T10:11:12.634234626Z",
+                    "transport": {
+                        "method": "webhook",
+                        "callback": "https://example.com/webhooks/callback"
+                    }
+                },
+                "event": {
+                }
+            }
+         */
+        $subscription = $receiveData['subscription'];
+        $event = $receiveData['event'];
+        $eventType = $subscription['type'] ?? null;
+        if ($eventType === "stream.online") {
+            return $this->onReceiveStreamOnline($event);
+        } elseif ($eventType === "stream.offline") {
+            return $this->onReceiveStreamOffline($event);
+        }
+    }
+
+    private function onReceiveStreamOnline(array $event): ResponseInterface
+    {
+        /*
+            {
+                "event": {
+                    "id": "9001",
+                    "broadcaster_user_id": "1337",
+                    "broadcaster_user_login": "cool_user",
+                    "broadcaster_user_name": "Cool_User",
+                    "type": "live",
+                    "started_at": "2020-10-11T10:11:12.123Z"
+                }
+            }
+        */
+
+        // TODO: 配信情報を作る
+        $streamId = $event['id'] ?? null;
+
+        return Response::text('', 204);
+    }
+
+    private function onReceiveStreamOffline(array $event): ResponseInterface
+    {
+        /*
+            {
+                "event": {
+                    "id": "9001",
+                    "broadcaster_user_id": "1337",
+                    "broadcaster_user_login": "cool_user",
+                    "broadcaster_user_name": "Cool_User"
+                }
+            }
+        */
+
+        // TODO: 配信を終わらせて、アーカイブ化された動画を探す
+        // 配信IDとアーカイブ化された動画IDは違うので、GET videos でstream_idとマッチングさせる必要がある
+        $streamId = $event['id'] ?? null;
 
         return Response::text('', 204);
     }
