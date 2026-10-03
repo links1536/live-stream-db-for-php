@@ -35,5 +35,10 @@ interface PlatformUserRepositoryInterface
 
     public function save(PlatformUser $user): void;
 
+    /**
+     * @param PlatformUser[] $users
+     */
+    public function saveAll(array $users): void;
+
     public function delete(PlatformUser $user): void;
 }

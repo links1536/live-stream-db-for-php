@@ -200,6 +200,53 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
         ]);
     }
 
+    /**
+     * @param PlatformUser[] $users
+     */
+    public function saveAll(array $users): void
+    {
+        $pdo = $this->connection->getConnection();
+
+        // (?, ?, ?...) を繰り返す形でつくる
+        $placeholders = implode(', ', array_fill(0, count($users), '(?, ?, ?, ?, ?, ?)'));
+
+        // INSERT INTO は新規追加
+        // ON DUPLICATE KEY は主キーの競合
+        // 主キー競合時は UPDATE に切り替える
+        $stmt = $pdo->prepare(
+            sprintf(
+                'INSERT INTO platform_users (
+                    platform_id,
+                    platform_user_id,
+                    talent_id,
+                    display_id,
+                    name,
+                    icon_url
+                )
+                VALUES %s
+                ON DUPLICATE KEY UPDATE
+                    talent_id = VALUES(talent_id),
+                    display_id = VALUES(display_id),
+                    name = VALUES(name),
+                    icon_url = VALUES(icon_url)',
+                $placeholders
+            )
+        );
+
+        $params = [];
+        foreach ($users as $user) {
+            $params[] = $user->getPlatformId()->value;
+            $params[] = $user->getPlatformUserId();
+            $params[] = $user->getTalentId();
+            $params[] = $user->getDisplayId();
+            $params[] = $user->getName();
+            $params[] = $user->getIconUrl();
+        }
+
+        // 実際の値をバインドして実行
+        $stmt->execute($params);
+    }
+
     public function delete(PlatformUser $user): void
     {
         $pdo = $this->connection->getConnection();
