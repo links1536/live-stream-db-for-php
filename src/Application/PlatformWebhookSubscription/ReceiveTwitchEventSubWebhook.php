@@ -7,10 +7,14 @@ namespace App\Application\PlatformWebhookSubscription;
 use App\Application\PlatformVideo\PlatformVideoMapper;
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
+use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
+use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
 use App\Http\Response;
 use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Platform\Twitch\TwitchHelixApiClientInterface;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookConfig;
+use App\Infrastructure\Platform\Twitch\TwitchWebhookClientInterface;
+use App\Infrastructure\Platform\Twitch\TwitchWebhookType;
 use DateTimeImmutable;
 use JsonException;
 use Psr\Http\Message\ResponseInterface;
@@ -24,8 +28,10 @@ final class ReceiveTwitchEventSubWebhook
 
     public function __construct(
         private TwitchWebhookConfig $webhookConfig,
+        private TwitchWebhookClientInterface $twitchWebhookApiClient,
         private TwitchHelixApiClientInterface $twitchHelixApiClient,
         private PlatformVideoRepositoryInterface $platformVideoRepository,
+        private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
         LoggerInterface $logger,
     ) {
         $this->logger = new ContextLogger(
@@ -85,6 +91,8 @@ final class ReceiveTwitchEventSubWebhook
         // 購読検証
         if ($messageType == 'webhook_callback_verification') {
             return $this->onReceiveVerifyWebhook($receiveData);
+        } elseif ($messageType == 'revocation') {
+            return $this->onReceiveRevocation($receiveData);
         }
 
         $this->logger->warning(
@@ -129,8 +137,69 @@ final class ReceiveTwitchEventSubWebhook
                 }
             }
         */
+        $subscription = $receiveData['subscription'] ?? null;
+        $condition = $subscription['condition'] ?? null;
+
+        $eventType = $subscription['type'] ?? null;
+        $userId = $condition['broadcaster_user_id'] ?? null;
+
+        if ($eventType)
+        $this->platformWebhookSubscriptionRepository->save(
+            new PlatformWebhookSubscription(
+                platformId: PlatformId::Twitch,
+                platformUserId: $userId,
+                expiresAt: null
+            )
+        );
+
         $challenge = $receiveData['challenge'];
         return Response::text($challenge);
+    }
+
+    private function onReceiveRevocation(array $receiveData): ResponseInterface
+    {
+        /*
+            {
+                "subscription": {
+                    "id": "f1c2a387-161a-49f9-a165-0f21d7a4e1c4",
+                    "status": "authorization_revoked",
+                    "type": "channel.follow",
+                    "cost": 1,
+                    "version": "1",
+                    "condition": {
+                        "broadcaster_user_id": "12826"
+                    },
+                    "transport": {
+                        "method": "webhook",
+                        "callback": "https://example.com/webhooks/callback"
+                    },
+                    "created_at": "2019-11-16T10:11:12.634234626Z"
+                }
+            }
+        */
+        $subscription = $receiveData['subscription'] ?? null;
+        $condition = $subscription['condition'] ?? null;
+
+        $eventType = $subscription['type'] ?? null;
+        $userId = $condition['broadcaster_user_id'] ?? null;
+
+        $this->logger->warning(
+            '[Twitch EventSub] 購読が解除が通知されました',
+            [
+                'userId' => $userId,
+                'eventType' => $eventType,
+            ],
+        );
+
+        // イベントタイプを個別に保存してないので、切れたものを即登録しなおす
+        $this->twitchWebhookApiClient->registerWebhook(
+            $userId,
+            [
+                TwitchWebhookType::from($eventType),
+            ],
+        );
+
+        return Response::text('', 204);
     }
 
     private function createHmac(
