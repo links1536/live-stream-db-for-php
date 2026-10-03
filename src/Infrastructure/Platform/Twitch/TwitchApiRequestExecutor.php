@@ -109,7 +109,7 @@ final class TwitchApiRequestExecutor
                 continue;
             }
 
-            $queryParts[] = http_build_query([$name => $value],'','&', PHP_QUERY_RFC3986);
+            $queryParts[] = http_build_query([$name => $value], '', '&', PHP_QUERY_RFC3986);
         }
 
         return implode('&', $queryParts);
