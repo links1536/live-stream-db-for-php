@@ -223,11 +223,10 @@ return [
 
     /*
     TwitchWebhookConfig::class => factory(
-        static function () use ($getOptionalEnv): TwitchWebhookConfig {
+        static function () use ($getRequiredEnv): TwitchWebhookConfig {
             return new TwitchWebhookConfig(
-                apiBaseUrl: $getOptionalEnv('TWITCASTING_WEBHOOK_API_BASE_URL')
-                    ?? 'https://apiv2.twitcasting.tv',
-                signature: $getOptionalEnv('TWITCASTING_WEBHOOK_SIGNATURE'),
+                callbackUrl: $getRequiredEnv('TWITCH_EVENTSUB_CALLBACK_URL'),
+                secret: $getRequiredEnv('TWITCH_EVENTSUB_SECRET'),
             );
         },
     ),
