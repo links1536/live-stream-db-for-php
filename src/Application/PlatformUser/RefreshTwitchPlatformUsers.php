@@ -38,7 +38,7 @@ final class RefreshTwitchPlatformUsers
         $platformDisplayIds = $this->talentRepository->findAllPlatformDisplayIdsByPlatformId(PlatformId::Twitch);
 
         if ($platformDisplayIds === []) {
-            $this->logger->debug(
+            $this->logger->info(
                 '[Twitch ユーザー更新] 対象なし',
                 [
                     'displayIdCount' => 0,
@@ -48,7 +48,7 @@ final class RefreshTwitchPlatformUsers
             return;
         }
 
-        $this->logger->debug(
+        $this->logger->info(
             '[Twitch ユーザー更新] 対象を取得',
             [
                 'displayIdCount' => count($platformDisplayIds),
@@ -111,7 +111,7 @@ final class RefreshTwitchPlatformUsers
                 iconUrl: $twitchUser->getIconUrl(),
             );
 
-            $this->logger->debug(
+            $this->logger->info(
                 '[Twitch ユーザー更新] 更新',
                 [
                     'platformUserId' => $twitchUser->getId(),
