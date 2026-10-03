@@ -15,6 +15,7 @@ use DateTimeImmutable;
 use JsonException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 use Throwable;
 
 final class ReceiveTwitchEventSubWebhook
@@ -73,6 +74,19 @@ final class ReceiveTwitchEventSubWebhook
             return Response::text('', 400);
         }
 
+        try {
+            $receiveData = json_decode($rawBody, true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            $this->logger->warning('[Twitch EventSub] JSON以外のレスポンスを受信');
+
+            throw new RuntimeException('Twitch EventSub の通知をJSONとして解析できませんでした', previous: $e);
+        }
+
+        // 購読検証
+        if ($messageType == 'webhook_callback_verification') {
+            return $this->onReceiveVerifyWebhook($receiveData);
+        }
+
         $this->logger->warning(
             '[Twitch EventSub] 未対応のメッセージです',
             [
@@ -91,6 +105,12 @@ final class ReceiveTwitchEventSubWebhook
     ): bool {
         $expectedSignature = $this->createHmac($rawBody, $messageId, $messageTimestamp);
         return hash_equals($expectedSignature, $requestSignature);
+    }
+
+    private function onReceiveVerifyWebhook(array $receiveData): ResponseInterface
+    {
+        $challenge = $receiveData['challenge'];
+        return Response::text($challenge);
     }
 
     private function createHmac(
