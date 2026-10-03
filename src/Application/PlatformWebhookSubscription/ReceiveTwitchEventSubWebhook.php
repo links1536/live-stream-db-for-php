@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\PlatformWebhookSubscription;
+
+use App\Application\PlatformVideo\PlatformVideoMapper;
+use App\Domain\Platform\PlatformId;
+use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
+use App\Http\Response;
+use App\Infrastructure\Logging\ContextLogger;
+use App\Infrastructure\Platform\Twitch\TwitchHelixApiClientInterface;
+use App\Infrastructure\Platform\Twitch\TwitchWebhookConfig;
+use DateTimeImmutable;
+use JsonException;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
+use Throwable;
+
+final class ReceiveTwitchEventSubWebhook
+{
+    private LoggerInterface $logger;
+
+    public function __construct(
+        private TwitchWebhookConfig $webhookConfig,
+        private TwitchHelixApiClientInterface $twitchHelixApiClient,
+        private PlatformVideoRepositoryInterface $platformVideoRepository,
+        LoggerInterface $logger,
+    ) {
+        $this->logger = new ContextLogger(
+            $logger,
+            [
+                'platform' => 'twitch',
+                'operation' => 'eventsub-receive',
+            ],
+        );
+    }
+
+    public function execute(
+        string $rawBody,
+        ?string $messageId,
+        ?string $messageTimestamp,
+        ?string $messageType,
+        ?string $signature,
+    ): ResponseInterface {
+
+        if ($rawBody === '') {
+            $this->logger->warning('[Twitch EventSub] ボディがありません');
+
+            return Response::text('', 400);
+        }
+
+        if (
+            $messageId === null
+            || $messageTimestamp === null
+            || $signature === null
+        ) {
+            $this->logger->warning('[Twitch EventSub] 署名情報がありません');
+
+            return Response::text('', 400);
+        }
+
+
+        if (!$this->verifyMessage($rawBody, $messageId, $messageTimestamp, $signature)) {
+            $this->logger->warning('[Twitch EventSub] 署名が一致しません');
+
+            return Response::text('', 403);
+        }
+
+        if ($messageType === null) {
+            $this->logger->warning('[Twitch EventSub] メッセージタイプが不明です');
+
+            return Response::text('', 400);
+        }
+
+        $this->logger->warning(
+            '[Twitch EventSub] 未対応のメッセージです',
+            [
+                'messageType' => $messageType
+            ],
+        );
+
+        return Response::text('', 400);
+    }
+
+    private function verifyMessage(
+        string $rawBody,
+        ?string $messageId,
+        ?string $messageTimestamp,
+        ?string $requestSignature,
+    ): bool {
+        $expectedSignature = $this->createHmac($rawBody, $messageId, $messageTimestamp);
+        return hash_equals($expectedSignature, $requestSignature);
+    }
+
+    private function createHmac(
+        string $rawBody,
+        ?string $messageId,
+        ?string $messageTimestamp,
+    ): string {
+        return 'sha256=' . hash_hmac(
+            'sha256',
+            $messageId . $messageTimestamp . $rawBody,
+            $this->webhookConfig->getSecret(),
+        );
+    }
+}
