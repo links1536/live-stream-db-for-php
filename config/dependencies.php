@@ -221,7 +221,6 @@ return [
         },
     ),
 
-    /*
     TwitchWebhookConfig::class => factory(
         static function () use ($getRequiredEnv): TwitchWebhookConfig {
             return new TwitchWebhookConfig(
@@ -234,7 +233,6 @@ return [
     TwitchWebhookClientInterface::class => autowire(
         TwitchWebhookClient::class,
     ),
-    */
 
     //==========================================
     // リポジトリをDIするためのバインド処理
