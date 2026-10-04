@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Application\PlatformVideo;
 
 use App\Infrastructure\Logging\ContextLogger;
-use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
+use App\Domain\Twitch\TwitchStreamRepositoryInterface;
+use App\Domain\Twitch\TwitchVideoRepositoryInterface;
+use App\Domain\TwitCasting\TwitCastingMovieRepositoryInterface;
+use App\Domain\YouTube\YouTubeVideoRepositoryInterface;
 use Psr\Log\LoggerInterface;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -18,7 +21,10 @@ final class DeleteExpiredPlatformVideos
     private LoggerInterface $logger;
 
     public function __construct(
-        private PlatformVideoRepositoryInterface $platformVideoRepository,
+        private YouTubeVideoRepositoryInterface $youTubeVideoRepository,
+        private TwitCastingMovieRepositoryInterface $twitCastingMovieRepository,
+        private TwitchStreamRepositoryInterface $twitchStreamRepository,
+        private TwitchVideoRepositoryInterface $twitchVideoRepository,
         LoggerInterface $logger,
     ) {
         $this->logger = new ContextLogger($logger, [
@@ -39,8 +45,10 @@ final class DeleteExpiredPlatformVideos
             ->setTimezone($utc);
 
         // 削除を実行
-        // 現状だと動画と配信で分ける理由がないので、同じ値を渡す
-        $deleteCount = $this->platformVideoRepository->deleteExpired($expiredBefore, $expiredBefore);
+        $deleteCount = $this->youTubeVideoRepository->deleteExpiredBefore($expiredBefore)
+            + $this->twitCastingMovieRepository->deleteExpiredBefore($expiredBefore)
+            + $this->twitchStreamRepository->deleteExpiredBefore($expiredBefore)
+            + $this->twitchVideoRepository->deleteExpiredBefore($expiredBefore);
 
         if ($deleteCount > 0) {
             $this->logger->debug(

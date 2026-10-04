@@ -6,8 +6,7 @@ namespace App\Application\PlatformVideo;
 
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
-use App\Domain\PlatformVideo\PrivacyStatus;
-use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
+use App\Domain\YouTube\YouTubeVideoRepositoryInterface;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Infrastructure\Platform\YouTube\YouTubeDataApiClientInterface;
 use App\Infrastructure\Logging\ContextLogger;
@@ -22,7 +21,7 @@ final class RefreshYouTubePlatformVideos
 
     public function __construct(
         private PlatformUserRepositoryInterface $platformUserRepository,
-        private PlatformVideoRepositoryInterface $platformVideoRepository,
+        private YouTubeVideoRepositoryInterface $youTubeVideoRepository,
         private PlatformVideoUpdateTargetRepositoryInterface $platformVideoUpdateTargetRepository,
         private YouTubeDataApiClientInterface $youTubeDataApiClient,
         LoggerInterface $logger,
@@ -43,7 +42,7 @@ final class RefreshYouTubePlatformVideos
         );
 
         // 既にDBへ登録されている動画情報を取得
-        $platformVideoIds = $this->platformVideoRepository->findIdsByPlatformId(PlatformId::YouTube);
+        $platformVideoIds = $this->youTubeVideoRepository->findIds();
         $updateTargetIds = $this->platformVideoUpdateTargetRepository->findIdsByPlatformId(PlatformId::YouTube);
 
         $requestIds = array_merge($platformVideoIds, $updateTargetIds);
@@ -133,9 +132,7 @@ final class RefreshYouTubePlatformVideos
                 continue;
             }
 
-            $platformVideo = PlatformVideoMapper::fromYouTube($video);
-
-            if ($platformVideo->getPrivacyStatus() == PrivacyStatus::Unknown) {
+            if (!in_array($video->getPrivacyStatus(), ['public', 'private', 'unlisted'], true)) {
                 $this->logger->warning(
                     '[YouTube 動画更新] 公開設定が未知です',
                     [
@@ -148,20 +145,19 @@ final class RefreshYouTubePlatformVideos
             $this->logger->debug(
                 '[YouTube 動画更新] 処理',
                 [
-                    'videoId' => $platformVideo->getVideoId(),
-                    'platformUserId' => $platformVideo->getPlatformUserId(),
-                    'status' => $platformVideo->getStatus()->name,
-                    'privacyStatus' => $platformVideo->getPrivacyStatus()->name,
+                    'videoId' => $video->getId(),
+                    'platformUserId' => $video->getChannelId(),
+                    'privacyStatus' => $video->getPrivacyStatus(),
                 ],
             );
 
-            $platformVideos[] = $platformVideo;
+            $platformVideos[] = $video;
         }
 
         // 削除適用 → 更新適用 → 強制更新の対象から削除
         // YouTubeは削除されたらなるべく早く適用する必要があるため
-        $this->platformVideoRepository->deletByVideoIds(PlatformId::YouTube, $deleteIds);
-        $this->platformVideoRepository->saveAll($platformVideos);
+        $this->youTubeVideoRepository->deleteByVideoIds($deleteIds);
+        $this->youTubeVideoRepository->saveAll($platformVideos);
         $this->platformVideoUpdateTargetRepository->deleteAllByPlatformIdAndVideoIds(PlatformId::YouTube, $receivedIds);
 
         $this->logger->debug(

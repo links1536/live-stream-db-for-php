@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\PlatformWebhookSubscription;
 
-use App\Application\PlatformVideo\PlatformVideoMapper;
-use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
+use App\Domain\TwitCasting\TwitCastingMovieRepositoryInterface;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingApiResponseMapper;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookConfig;
 use App\Infrastructure\Logging\ContextLogger;
@@ -23,7 +22,7 @@ final class ReceiveTwitCastingWebhook
 
     public function __construct(
         private TwitCastingWebhookConfig $webhookConfig,
-        private PlatformVideoRepositoryInterface $platformVideoRepository,
+        private TwitCastingMovieRepositoryInterface $twitCastingMovieRepository,
         LoggerInterface $logger,
     ) {
         $this->logger = new ContextLogger($logger, [
@@ -86,7 +85,7 @@ final class ReceiveTwitCastingWebhook
         // 3. パース
         // ==============================
 
-        // ツイキャスのWebhookは直接情報を組み立てられるので、PlatformVideoを保存まで行う
+        // ツイキャスのWebhookは直接情報を組み立てられるので、ムービーを保存まで行う
         $now = new DateTimeImmutable();
         if (isset($response['movie'])) {
             $movie = TwitCastingApiResponseMapper::mapToMovie($response['movie']);
@@ -100,8 +99,7 @@ final class ReceiveTwitCastingWebhook
                 ],
             );
 
-            $platformVideo = PlatformVideoMapper::fromTwitCasting($movie);
-            $this->platformVideoRepository->save($platformVideo);
+            $this->twitCastingMovieRepository->saveAll([$movie]);
         }
 
         // 通知するものがない場合も 200 を返す

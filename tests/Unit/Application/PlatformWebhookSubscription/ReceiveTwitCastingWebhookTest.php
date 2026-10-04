@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Application\PlatformWebhookSubscription;
 
 use App\Application\PlatformWebhookSubscription\ReceiveTwitCastingWebhook;
-use App\Domain\Platform\PlatformId;
-use App\Domain\PlatformVideo\PlatformVideo;
-use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
+use App\Domain\TwitCasting\TwitCastingMovieRepositoryInterface;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingMovie;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookConfig;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -16,8 +15,8 @@ final class ReceiveTwitCastingWebhookTest extends TestCase
 {
     public function testReturnsBadRequestForEmptyBody(): void
     {
-        $repository = $this->createMock(PlatformVideoRepositoryInterface::class);
-        $repository->expects(self::never())->method('save');
+        $repository = $this->createMock(TwitCastingMovieRepositoryInterface::class);
+        $repository->expects(self::never())->method('saveAll');
 
         $response = $this->createUseCase($repository)->execute('');
 
@@ -26,8 +25,8 @@ final class ReceiveTwitCastingWebhookTest extends TestCase
 
     public function testReturnsForbiddenForMismatchedSignature(): void
     {
-        $repository = $this->createMock(PlatformVideoRepositoryInterface::class);
-        $repository->expects(self::never())->method('save');
+        $repository = $this->createMock(TwitCastingMovieRepositoryInterface::class);
+        $repository->expects(self::never())->method('saveAll');
 
         $response = $this->createUseCase($repository, 'expected')->execute(
             json_encode(['signature' => 'invalid'], JSON_THROW_ON_ERROR),
@@ -38,14 +37,15 @@ final class ReceiveTwitCastingWebhookTest extends TestCase
 
     public function testSavesMovieFromValidNotification(): void
     {
-        $repository = $this->createMock(PlatformVideoRepositoryInterface::class);
+        $repository = $this->createMock(TwitCastingMovieRepositoryInterface::class);
         $repository->expects(self::once())
-            ->method('save')
-            ->with(self::callback(static function (PlatformVideo $video): bool {
-                return $video->getPlatformId() === PlatformId::TwitCasting
-                    && $video->getVideoId() === 'movie-1'
-                    && $video->getPlatformUserId() === 'user-1'
-                    && $video->getTitle() === '配信タイトル';
+            ->method('saveAll')
+            ->with(self::callback(static function (array $movies): bool {
+                return count($movies) === 1
+                    && $movies[0] instanceof TwitCastingMovie
+                    && $movies[0]->getId() === 'movie-1'
+                    && $movies[0]->getUserId() === 'user-1'
+                    && $movies[0]->getTitle() === '配信タイトル';
             }));
 
         $response = $this->createUseCase($repository, 'signature')->execute(
@@ -74,7 +74,7 @@ final class ReceiveTwitCastingWebhookTest extends TestCase
     }
 
     private function createUseCase(
-        PlatformVideoRepositoryInterface $repository,
+        TwitCastingMovieRepositoryInterface $repository,
         ?string $signature = null,
     ): ReceiveTwitCastingWebhook {
         return new ReceiveTwitCastingWebhook(

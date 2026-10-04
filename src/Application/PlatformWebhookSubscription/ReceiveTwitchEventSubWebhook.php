@@ -4,24 +4,18 @@ declare(strict_types=1);
 
 namespace App\Application\PlatformWebhookSubscription;
 
-use App\Application\PlatformVideo\PlatformVideoMapper;
 use App\Domain\Platform\PlatformId;
-use App\Domain\PlatformVideo\PlatformVideo;
-use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
-use App\Domain\PlatformVideo\PlatformVideoStatus;
+use App\Domain\Twitch\TwitchStreamRepositoryInterface;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
 use App\Http\Response;
-use App\Infrastructure\Database\DatabaseDateTime;
 use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Platform\Twitch\TwitchHelixApiClientInterface;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookConfig;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookClientInterface;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookType;
-
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
-
 use DateTimeImmutable;
 use JsonException;
 use RuntimeException;
@@ -35,7 +29,7 @@ final class ReceiveTwitchEventSubWebhook
         private TwitchWebhookConfig $webhookConfig,
         private TwitchWebhookClientInterface $twitchWebhookApiClient,
         private TwitchHelixApiClientInterface $twitchHelixApiClient,
-        private PlatformVideoRepositoryInterface $platformVideoRepository,
+        private TwitchStreamRepositoryInterface $twitchStreamRepository,
         private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
         LoggerInterface $logger,
     ) {
@@ -258,13 +252,12 @@ final class ReceiveTwitchEventSubWebhook
             }
         */
 
-        // TODO: 配信情報を作る
         $streamId = $event['id'] ?? null;
         $userId = $event['broadcaster_user_id'] ?? null;
 
         foreach ($this->twitchHelixApiClient->findStreamsByUserIds([$userId]) as $stream) {
             if ($stream->getId() === $streamId && $stream->getUserId() === $userId) {
-                $this->platformVideoRepository->save(PlatformVideoMapper::fromTwitchStream($stream));
+                $this->twitchStreamRepository->save($stream);
                 return;
             }
         }
@@ -283,29 +276,10 @@ final class ReceiveTwitchEventSubWebhook
             }
         */
 
-        // TODO: 配信を終わらせて、アーカイブ化された動画を探す
-        // 配信IDとアーカイブ化された動画IDは違うので、GET videos でstream_idとマッチングさせる必要がある
         $streamId = $event['id'] ?? null;
-        $userId = $event['broadcaster_user_id'] ?? null;
-
-        //$this->platformVideoRepository->deletByVideoIds(PlatformId::Twitch, $streamId);
-
-        // 既存のデータを配信終了に置き換える
-        $stream = $this->platformVideoRepository->find(PlatformId::Twitch, $streamId);
-        $this->platformVideoRepository->save(new PlatformVideo(
-            platformId: $stream->getPlatformId(),
-            videoId: $stream->getVideoId(),
-            platformUserId: $stream->getPlatformUserId(),
-            title: $stream->getTitle(),
-            thumbnailUrl: $stream->getThumbnailUrl(),
-            status: PlatformVideoStatus::LiveEnded,
-            privacyStatus: $stream->getPrivacyStatus(),
-            isRequirePassPhrase: $stream->getIsRequirePassPhrase(),
-            publishedAt: $stream->getPublishedAt(),
-            scheduledStartAt: $stream->getScheduledStartAt(),
-            actualStartAt: $stream->getActualStartAt(),
-            actualEndAt: DatabaseDateTime::parse($messageTimestamp),
-        ));
+        if (is_string($streamId)) {
+            $this->twitchStreamRepository->end($streamId, new DateTimeImmutable($messageTimestamp));
+        }
     }
 
     private function createHmac(

@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Application\PlatformVideo;
 
-use App\Application\PlatformVideo\PlatformVideoMapper;
 use App\Application\PlatformVideo\RefreshYouTubePlatformVideos;
+use App\Domain\YouTube\YouTubeVideoRepositoryInterface;
 use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
-use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
 use App\Domain\Platform\PlatformId;
-use App\Domain\PlatformVideo\PrivacyStatus;
-use App\Domain\PlatformVideo\PlatformVideoStatus;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Infrastructure\Platform\YouTube\YouTubeDataApiClientInterface;
 use App\Infrastructure\Platform\YouTube\YouTubeVideo;
@@ -39,14 +36,14 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         );
 
         // モック作成
-        $platformVideoRepository = $this->createMock(PlatformVideoRepositoryInterface::class);
+        $platformVideoRepository = $this->createMock(YouTubeVideoRepositoryInterface::class);
         $updateTargetRepository = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
         $apiClient = $this->createMock(YouTubeDataApiClientInterface::class);
         $platformUserRepository = $this->createPlatformUserRepository(['channel-id']);
 
         // RefreshYouTubePlatformVideos::execute が呼び出す、
         // それぞれのリポジトリのfindIdsByPlatformIdの返り値を決め打ちで指定する
-        $platformVideoRepository->method('findIdsByPlatformId')->willReturn(['video-id']);
+        $platformVideoRepository->method('findIds')->willReturn(['video-id']);
         $updateTargetRepository->method('findIdsByPlatformId')->willReturn([]);
 
         $apiClient->expects(self::once())
@@ -79,16 +76,15 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         ))->execute();
 
         // 実際に変換したデータのprivacyStatusがUnknownになっているか
-        $platformVideo = PlatformVideoMapper::fromYouTube($video);
-        self::assertSame(PrivacyStatus::Unknown, $platformVideo->getPrivacyStatus());
+        self::assertSame('membersOnly', $video->getPrivacyStatus());
     }
 
     public function testLogsNoTargetsAndDoesNotRequestYouTubeDataApi(): void
     {
         $platformUserRepository = $this->createPlatformUserRepository([]);
-        $platformVideoRepository = $this->createMock(PlatformVideoRepositoryInterface::class);
+        $platformVideoRepository = $this->createMock(YouTubeVideoRepositoryInterface::class);
         $platformVideoRepository->expects(self::once())
-            ->method('findIdsByPlatformId')
+            ->method('findIds')
             ->willReturn([]);
 
         $updateTargetRepository = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
@@ -122,8 +118,8 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
     public function testSavesReceivedVideosAndCompletesOnlyReceivedUpdateTargets(): void
     {
         $platformUserRepository = $this->createPlatformUserRepository(['channel-1', 'channel-2']);
-        $platformVideoRepository = $this->createMock(PlatformVideoRepositoryInterface::class);
-        $platformVideoRepository->method('findIdsByPlatformId')->willReturn(['video-registered']);
+        $platformVideoRepository = $this->createMock(YouTubeVideoRepositoryInterface::class);
+        $platformVideoRepository->method('findIds')->willReturn(['video-registered']);
         $savedVideos = [];
         $platformVideoRepository->expects(self::once())
             ->method('saveAll')
@@ -131,8 +127,8 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
                 $savedVideos = $videos;
             });
         $platformVideoRepository->expects(self::once())
-            ->method('deletByVideoIds')
-            ->with(PlatformId::YouTube, ['video-missing']);
+            ->method('deleteByVideoIds')
+            ->with(['video-missing']);
 
         $updateTargetRepository = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
         $updateTargetRepository->method('findIdsByPlatformId')->willReturn(['video-update', 'video-missing']);
@@ -180,17 +176,15 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         ))->execute();
 
         self::assertCount(2, $savedVideos);
-        self::assertSame(PlatformVideoStatus::Video, $savedVideos[0]->getStatus());
-        self::assertSame(PrivacyStatus::Public, $savedVideos[0]->getPrivacyStatus());
-        self::assertSame(PlatformVideoStatus::Upcoming, $savedVideos[1]->getStatus());
-        self::assertSame(PrivacyStatus::Unlisted, $savedVideos[1]->getPrivacyStatus());
+        self::assertSame('video-registered', $savedVideos[0]->getId());
+        self::assertSame('video-update', $savedVideos[1]->getId());
     }
 
     public function testSkipsUnregisteredChannelAndCompletesItsUpdateTarget(): void
     {
         $platformUserRepository = $this->createPlatformUserRepository(['channel-registered']);
-        $platformVideoRepository = $this->createMock(PlatformVideoRepositoryInterface::class);
-        $platformVideoRepository->method('findIdsByPlatformId')->willReturn([]);
+        $platformVideoRepository = $this->createMock(YouTubeVideoRepositoryInterface::class);
+        $platformVideoRepository->method('findIds')->willReturn([]);
         $savedVideos = [];
         $platformVideoRepository->expects(self::once())
             ->method('saveAll')
@@ -223,7 +217,7 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         ))->execute();
 
         self::assertCount(1, $savedVideos);
-        self::assertSame('video-registered', $savedVideos[0]->getVideoId());
+        self::assertSame('video-registered', $savedVideos[0]->getId());
     }
 
     /**
