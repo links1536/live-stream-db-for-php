@@ -143,6 +143,8 @@ switch ($commandName) {
             UpdateAllPlatformWebhookSubscriptionCommand::class,
         );
 
+        exit($command->execute());
+
     case 'all:webhook-subscriptions:force-update':
         $command = $container->get(
             ForceUpdateAllPlatformWebhookSubscriptionCommand::class,
