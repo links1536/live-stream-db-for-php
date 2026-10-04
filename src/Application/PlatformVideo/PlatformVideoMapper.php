@@ -10,6 +10,9 @@ use App\Domain\PlatformVideo\PrivacyStatus;
 use App\Domain\PlatformVideo\PlatformVideoStatus;
 use App\Infrastructure\Platform\YouTube\YouTubeVideo;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingMovie;
+use App\Infrastructure\Platform\Twitch\TwitchStream;
+use App\Infrastructure\Platform\Twitch\TwitchVideo;
+use DateTimeImmutable;
 
 // App\Application\PlatformVideo\PlatformVideoMapper
 final class PlatformVideoMapper
@@ -84,6 +87,74 @@ final class PlatformVideoMapper
             scheduledStartAt: $scheduledStartAt,
             actualStartAt: $actualStartAt,
             actualEndAt: $actualEndAt,
+        );
+    }
+
+    public static function fromTwitchStream(TwitchStream $stream): PlatformVideo
+    {
+        $startedAt = $stream->getStartedAt();
+
+        return new PlatformVideo(
+            platformId: PlatformId::Twitch,
+            videoId: $stream->getId(),
+            platformUserId: $stream->getUserId(),
+            title: $stream->getTitle(),
+            thumbnailUrl: str_replace(
+                ['{width}', '{height}'],
+                ['1280', '720'],
+                $stream->getThumbnailUrl(),
+            ),
+            status: PlatformVideoStatus::Live,
+            privacyStatus: PrivacyStatus::Public,
+            isRequirePassPhrase: false,
+            publishedAt: $startedAt,
+            scheduledStartAt: null,
+            actualStartAt: $startedAt,
+            actualEndAt: null,
+        );
+    }
+
+    public static function markTwitchStreamEnded(
+        PlatformVideo $platformVideo,
+        DateTimeImmutable $endedAt,
+    ): PlatformVideo {
+        return new PlatformVideo(
+            platformId: $platformVideo->getPlatformId(),
+            videoId: $platformVideo->getVideoId(),
+            platformUserId: $platformVideo->getPlatformUserId(),
+            title: $platformVideo->getTitle(),
+            thumbnailUrl: $platformVideo->getThumbnailUrl(),
+            status: PlatformVideoStatus::LiveEnded,
+            privacyStatus: $platformVideo->getPrivacyStatus(),
+            isRequirePassPhrase: $platformVideo->getIsRequirePassPhrase(),
+            publishedAt: $platformVideo->getPublishedAt(),
+            scheduledStartAt: $platformVideo->getScheduledStartAt(),
+            actualStartAt: $platformVideo->getActualStartAt(),
+            actualEndAt: $endedAt,
+        );
+    }
+
+    public static function fromTwitchVideo(TwitchVideo $video): PlatformVideo
+    {
+        $actualStartAt = $video->getCreatedAt();
+
+        return new PlatformVideo(
+            platformId: PlatformId::Twitch,
+            videoId: $video->getId(),
+            platformUserId: $video->getUserId(),
+            title: $video->getTitle(),
+            thumbnailUrl: str_replace(
+                ['%{width}', '%{height}'],
+                ['1280', '720'],
+                $video->getThumbnailUrl(),
+            ),
+            status: PlatformVideoStatus::LiveEnded,
+            privacyStatus: PrivacyStatus::Public,
+            isRequirePassPhrase: false,
+            publishedAt: $video->getPublishedAt(),
+            scheduledStartAt: null,
+            actualStartAt: $actualStartAt,
+            actualEndAt: $actualStartAt->modify('+' . $video->getDuration() . 'second'),
         );
     }
 

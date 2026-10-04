@@ -77,7 +77,7 @@ final class TwitchApiResponseMapper
     public static function mapToVideo(array $item): TwitchVideo
     {
         $id = $item['id'] ?? null;
-        $streamId = $item['streamId'] ?? null;
+        $streamId = $item['stream_id'] ?? null;
         $userId = $item['user_id'] ?? null;
         $title = $item['title'] ?? null;
         $thumbnail = $item['thumbnail_url'] ?? null;
@@ -102,8 +102,13 @@ final class TwitchApiResponseMapper
             );
         }
 
-        $interval = new DateInterval('PT' . strtoupper($duration));
-        $seconds = $interval->h * 3600 + $interval->i * 60 + $interval->s;
+        $durationValue = strtoupper($duration);
+        $interval = new DateInterval(
+            str_contains($durationValue, 'D')
+                ? 'P' . str_replace('D', 'DT', $durationValue)
+                : 'PT' . $durationValue,
+        );
+        $seconds = $interval->d * 86400 + $interval->h * 3600 + $interval->i * 60 + $interval->s;
 
         return new TwitchVideo(
             id: $id,

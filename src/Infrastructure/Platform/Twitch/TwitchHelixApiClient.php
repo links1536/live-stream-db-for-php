@@ -93,4 +93,31 @@ final class TwitchHelixApiClient implements TwitchHelixApiClientInterface
             $items,
         );
     }
+
+    /**
+     * @return TwitchVideo[]
+     */
+    public function findVideosByUserId(string $userId): array
+    {
+        $response = $this->requestExecutor->get(
+            '/videos',
+            [
+                'user_id' => $userId,
+                'type' => TwitchVideoType::All->value,
+            ],
+        );
+
+        $items = $response['data'] ?? null;
+
+        if (!is_array($items)) {
+            throw new RuntimeException(
+                'Twitchアーカイブ動画一覧のレスポンス形式が不正です',
+            );
+        }
+
+        return array_map(
+            fn (array $movie): TwitchVideo => TwitchApiResponseMapper::mapToVideo($movie),
+            $items,
+        );
+    }
 }

@@ -6,19 +6,24 @@ namespace App\Application\PlatformWebhookSubscription;
 
 use App\Application\PlatformVideo\PlatformVideoMapper;
 use App\Domain\Platform\PlatformId;
+use App\Domain\PlatformVideo\PlatformVideo;
 use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
+use App\Domain\PlatformVideo\PlatformVideoStatus;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
 use App\Http\Response;
+use App\Infrastructure\Database\DatabaseDateTime;
 use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Platform\Twitch\TwitchHelixApiClientInterface;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookConfig;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookClientInterface;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookType;
-use DateTimeImmutable;
-use JsonException;
+
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
+
+use DateTimeImmutable;
+use JsonException;
 use RuntimeException;
 use Throwable;
 
@@ -94,7 +99,7 @@ final class ReceiveTwitchEventSubWebhook
         } elseif ($messageType == 'revocation') {
             return $this->onReceiveRevocation($receiveData);
         } elseif ($messageType == 'notification') {
-            return $this->onReceiveNotification($receiveData);
+            return $this->onReceiveNotification($receiveData, $messageTimestamp);
         }
 
         $this->logger->warning(
@@ -145,7 +150,6 @@ final class ReceiveTwitchEventSubWebhook
         $eventType = $subscription['type'] ?? null;
         $userId = $condition['broadcaster_user_id'] ?? null;
 
-        if ($eventType)
         $this->platformWebhookSubscriptionRepository->save(
             new PlatformWebhookSubscription(
                 platformId: PlatformId::Twitch,
@@ -204,7 +208,7 @@ final class ReceiveTwitchEventSubWebhook
         return Response::text('', 204);
     }
 
-    private function onReceiveNotification(array $receiveData): ResponseInterface
+    private function onReceiveNotification(array $receiveData, string $messageTimestamp): ResponseInterface
     {
         /*
             {
@@ -231,13 +235,15 @@ final class ReceiveTwitchEventSubWebhook
         $event = $receiveData['event'];
         $eventType = $subscription['type'] ?? null;
         if ($eventType === "stream.online") {
-            return $this->onReceiveStreamOnline($event);
+            $this->onReceiveStreamOnline($event);
         } elseif ($eventType === "stream.offline") {
-            return $this->onReceiveStreamOffline($event);
+            $this->onReceiveStreamOffline($event, $messageTimestamp);
         }
+
+        return Response::text('', 204);
     }
 
-    private function onReceiveStreamOnline(array $event): ResponseInterface
+    private function onReceiveStreamOnline(array $event): void
     {
         /*
             {
@@ -254,11 +260,17 @@ final class ReceiveTwitchEventSubWebhook
 
         // TODO: 配信情報を作る
         $streamId = $event['id'] ?? null;
+        $userId = $event['broadcaster_user_id'] ?? null;
 
-        return Response::text('', 204);
+        foreach ($this->twitchHelixApiClient->findStreamsByUserIds([$userId]) as $stream) {
+            if ($stream->getId() === $streamId && $stream->getUserId() === $userId) {
+                $this->platformVideoRepository->save(PlatformVideoMapper::fromTwitchStream($stream));
+                return;
+            }
+        }
     }
 
-    private function onReceiveStreamOffline(array $event): ResponseInterface
+    private function onReceiveStreamOffline(array $event, string $messageTimestamp): void
     {
         /*
             {
@@ -274,8 +286,26 @@ final class ReceiveTwitchEventSubWebhook
         // TODO: 配信を終わらせて、アーカイブ化された動画を探す
         // 配信IDとアーカイブ化された動画IDは違うので、GET videos でstream_idとマッチングさせる必要がある
         $streamId = $event['id'] ?? null;
+        $userId = $event['broadcaster_user_id'] ?? null;
 
-        return Response::text('', 204);
+        //$this->platformVideoRepository->deletByVideoIds(PlatformId::Twitch, $streamId);
+
+        // 既存のデータを配信終了に置き換える
+        $stream = $this->platformVideoRepository->find(PlatformId::Twitch, $streamId);
+        $this->platformVideoRepository->save(new PlatformVideo(
+            platformId: $stream->getPlatformId(),
+            videoId: $stream->getVideoId(),
+            platformUserId: $stream->getPlatformUserId(),
+            title: $stream->getTitle(),
+            thumbnailUrl: $stream->getThumbnailUrl(),
+            status: PlatformVideoStatus::LiveEnded,
+            privacyStatus: $stream->getPrivacyStatus(),
+            isRequirePassPhrase: $stream->getIsRequirePassPhrase(),
+            publishedAt: $stream->getPublishedAt(),
+            scheduledStartAt: $stream->getScheduledStartAt(),
+            actualStartAt: $stream->getActualStartAt(),
+            actualEndAt: DatabaseDateTime::parse($messageTimestamp),
+        ));
     }
 
     private function createHmac(

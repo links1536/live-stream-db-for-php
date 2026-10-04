@@ -23,4 +23,9 @@ interface TwitchHelixApiClientInterface
      * @return TwitchVideo[]
      */
     public function findVideosById(array $videoIds): array;
+
+    /**
+     * @return TwitchVideo[]
+     */
+    public function findVideosByUserId(string $userId): array;
 }
