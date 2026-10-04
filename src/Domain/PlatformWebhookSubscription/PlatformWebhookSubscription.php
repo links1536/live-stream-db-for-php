@@ -13,6 +13,7 @@ final class PlatformWebhookSubscription
         private PlatformId $platformId,
         private string $platformUserId,
         private ?DateTimeImmutable $expiresAt,
+        private string $eventType = '',
     ) {
     }
 
@@ -29,5 +30,10 @@ final class PlatformWebhookSubscription
     public function getExpiresAt(): ?DateTimeImmutable
     {
         return $this->expiresAt;
+    }
+
+    public function getEventType(): string
+    {
+        return $this->eventType;
     }
 }

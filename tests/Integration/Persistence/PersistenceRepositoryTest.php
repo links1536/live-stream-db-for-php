@@ -145,6 +145,83 @@ final class PersistenceRepositoryTest extends TestCase
         self::assertSame('2026-01-03 00:00:00', $subscription->getExpiresAt()?->format('Y-m-d H:i:s'));
     }
 
+    public function testMigrationSplitsExistingSubscriptionsAndPreservesYouTubeLease(): void
+    {
+        $this->pdo->exec(
+            "CREATE TEMPORARY TABLE platform_webhook_subscriptions (
+                platform_id INT UNSIGNED NOT NULL,
+                platform_user_id VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                lease_expires_at DATETIME NULL,
+                PRIMARY KEY (platform_id, platform_user_id)
+            ) ENGINE=InnoDB"
+        );
+        try {
+            $this->pdo->exec(
+                "INSERT INTO platform_webhook_subscriptions VALUES
+                    (1, 'same-user', '2026-10-10 12:00:00'),
+                    (2, 'same-user', NULL),
+                    (3, 'same-user', NULL)"
+            );
+            $sql = file_get_contents(__DIR__ . '/../../../database/migrations/08_manage_webhook_subscriptions_by_event.sql');
+            self::assertIsString($sql);
+            $this->pdo->exec($sql);
+            $rows = $this->pdo->query(
+                'SELECT platform_id, event_type, lease_expires_at
+                FROM platform_webhook_subscriptions
+                ORDER BY platform_id, event_type'
+            )->fetchAll(PDO::FETCH_ASSOC);
+            self::assertSame(['', 'liveend', 'livestart', 'stream.offline', 'stream.online'], array_column($rows, 'event_type'));
+            self::assertSame('2026-10-10 12:00:00', $rows[0]['lease_expires_at']);
+            foreach (array_slice($rows, 1) as $row) {
+                self::assertNull($row['lease_expires_at']);
+            }
+        } finally {
+            $this->pdo->exec('DROP TEMPORARY TABLE platform_webhook_subscriptions');
+        }
+    }
+
+    public function testSubscriptionsAreSavedSelectedAndDeletedByEvent(): void
+    {
+        $this->pdo->exec("INSERT INTO talents (id, name) VALUES ('talent-1', 'タレント')");
+        $userRepository = new PlatformUserRepository($this->connection());
+        foreach ([PlatformId::Twitch, PlatformId::TwitCasting] as $platformId) {
+            $userRepository->save(new PlatformUser($platformId, 'user-1', 'talent-1', '@user', 'user', null));
+        }
+        $repository = new PlatformWebhookSubscriptionRepository($this->connection());
+        $online = new PlatformWebhookSubscription(PlatformId::Twitch, 'user-1', null, 'stream.online');
+        $offline = new PlatformWebhookSubscription(PlatformId::Twitch, 'user-1', null, 'stream.offline');
+        $repository->save($online);
+        self::assertSame([], $repository->findPlatformUserIdsBySubscriptionRequired(PlatformId::Twitch, null, 'stream.online'));
+        self::assertSame(['user-1'], $repository->findPlatformUserIdsBySubscriptionRequired(PlatformId::Twitch, null, 'stream.offline'));
+        $repository->saveAll([
+            $offline,
+            new PlatformWebhookSubscription(PlatformId::TwitCasting, 'user-1', null, 'livestart'),
+            new PlatformWebhookSubscription(PlatformId::TwitCasting, 'user-1', null, 'liveend'),
+        ]);
+        $repository->save($online);
+        self::assertCount(4, $repository->findAll());
+        self::assertCount(2, $repository->findAllByPlatformId(PlatformId::Twitch));
+        self::assertSame('liveend', $repository->find(PlatformId::TwitCasting, 'user-1', 'liveend')?->getEventType());
+        $repository->delete($offline);
+        self::assertNull($repository->find(PlatformId::Twitch, 'user-1', 'stream.offline'));
+        self::assertNotNull($repository->find(PlatformId::Twitch, 'user-1', 'stream.online'));
+        self::assertSame(['user-1'], $repository->findPlatformUserIdsBySubscriptionRequired(PlatformId::Twitch, null, 'stream.offline'));
+        $repository->saveAll([]);
+        self::assertCount(3, $repository->findAll());
+
+        // 未知のイベント名も構造変更なしで保存でき、他プラットフォームや大文字小文字と混同しない。
+        $future = new PlatformWebhookSubscription(PlatformId::Twitch, 'user-1', null, 'future.event');
+        $repository->saveAll([
+            $future,
+            new PlatformWebhookSubscription(PlatformId::Twitch, 'user-1', null, 'Future.Event'),
+            new PlatformWebhookSubscription(PlatformId::TwitCasting, 'user-1', null, 'future.event'),
+        ]);
+        $repository->delete($future);
+        self::assertNull($repository->find(PlatformId::Twitch, 'user-1', 'future.event'));
+        self::assertNotNull($repository->find(PlatformId::Twitch, 'user-1', 'Future.Event'));
+        self::assertNotNull($repository->find(PlatformId::TwitCasting, 'user-1', 'future.event'));
+    }
+
     private function connection(): Connection
     {
         return new Connection(

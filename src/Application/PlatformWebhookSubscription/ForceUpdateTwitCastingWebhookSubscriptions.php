@@ -33,6 +33,13 @@ final class ForceUpdateTwitCastingWebhookSubscriptions
 
     public function execute(): void
     {
+        foreach ([TwitCastingWebhookType::LiveStart, TwitCastingWebhookType::LiveEnd] as $event) {
+            $this->updateEvent($event);
+        }
+    }
+
+    private function updateEvent(TwitCastingWebhookType $event): void
+    {
         // 全IDに対して強制更新をかける
         $platformUserIds = $this->platformUserRepository->findPlatformUserIdsByPlatformId(PlatformId::TwitCasting);
 
@@ -41,6 +48,7 @@ final class ForceUpdateTwitCastingWebhookSubscriptions
                 '[Webhook 購読強制更新] 対象なし',
                 [
                     'targetCount' => 0,
+                    'eventType' => $event->value,
                 ],
             );
 
@@ -51,6 +59,7 @@ final class ForceUpdateTwitCastingWebhookSubscriptions
             '[Webhook 購読強制更新] 開始',
             [
                 'targetCount' => count($platformUserIds),
+                'eventType' => $event->value,
             ],
         );
 
@@ -60,37 +69,35 @@ final class ForceUpdateTwitCastingWebhookSubscriptions
                 '[Webhook 購読強制更新] 対象',
                 [
                     'userId' => $platformUserId,
+                    'eventType' => $event->value,
                 ],
             );
 
             try {
                 $this->twitCastingWebhookClient->registerWebhook(
                     $platformUserId,
-                    [
-                        TwitCastingWebhookType::LiveStart,
-                        TwitCastingWebhookType::LiveEnd,
-                        // 現状では未実装なので登録しない
-                        //TwitCastingWebhookType::LiveScheduleCreate,
-                        //TwitCastingWebhookType::LiveScheduleUpdate,
-                        //TwitCastingWebhookType::LiveScheduleDelete,
-                    ],
+                    [$event],
                 );
                 $subscriptions[] = new PlatformWebhookSubscription(
                     PlatformId::TwitCasting,
                     $platformUserId,
                     null,
+                    $event->value,
                 );
             } catch (Throwable $e) {
                 $this->logger->error(
                     '[Webhook 購読強制更新] 失敗',
                     [
                         'userId' => $platformUserId,
+                        'eventType' => $event->value,
                         'exception' => $e,
                     ],
                 );
             }
         }
 
-        $this->platformWebhookSubscriptionRepository->saveAll($subscriptions);
+        if ($subscriptions !== []) {
+            $this->platformWebhookSubscriptionRepository->saveAll($subscriptions);
+        }
     }
 }

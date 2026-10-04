@@ -38,6 +38,7 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
             ->with(self::callback(static function (PlatformWebhookSubscription $subscription): bool {
                 return $subscription->getPlatformId() === PlatformId::Twitch
                     && $subscription->getPlatformUserId() === 'user-1'
+                    && $subscription->getEventType() === 'stream.online'
                     && $subscription->getExpiresAt() === null;
             }));
 
@@ -124,17 +125,72 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
         self::assertSame(204, $response->getStatusCode());
     }
 
+    public function testDeletesRevokedEventBeforeResubscribing(): void
+    {
+        $this->assertRevocationHandling(false);
+    }
+
+    public function testFailedResubscriptionLeavesEventDeletedForRetry(): void
+    {
+        $this->assertRevocationHandling(true);
+    }
+
+    private function assertRevocationHandling(bool $fail): void
+    {
+        $deleted = false;
+        $registered = false;
+        $repository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
+        $repository->expects(self::once())->method('delete')
+            ->willReturnCallback(static function (PlatformWebhookSubscription $subscription) use (&$deleted): void {
+                self::assertSame(PlatformId::Twitch, $subscription->getPlatformId());
+                self::assertSame('user-1', $subscription->getPlatformUserId());
+                self::assertSame('stream.offline', $subscription->getEventType());
+                $deleted = true;
+            });
+        $repository->expects($fail ? self::never() : self::once())->method('save')
+            ->willReturnCallback(static function (PlatformWebhookSubscription $subscription) use (&$registered): void {
+                self::assertTrue($registered);
+                self::assertSame('stream.offline', $subscription->getEventType());
+            });
+        $client = $this->createMock(TwitchWebhookClientInterface::class);
+        $client->expects(self::once())->method('registerWebhook')
+            ->willReturnCallback(static function (string $userId, array $events) use (&$deleted, &$registered, $fail): void {
+                self::assertTrue($deleted);
+                self::assertSame('user-1', $userId);
+                self::assertSame([\App\Infrastructure\Platform\Twitch\TwitchWebhookType::LiveEnd], $events);
+                if ($fail) {
+                    throw new \RuntimeException('registration failed');
+                }
+                $registered = true;
+            });
+        $rawBody = '{"subscription":{"type":"stream.offline","condition":{"broadcaster_user_id":"user-1"}}}';
+        if ($fail) {
+            $this->expectException(\RuntimeException::class);
+        }
+
+        $response = $this->createReceiver(subscriptionRepository: $repository, webhookClient: $client)->execute(
+            $rawBody,
+            'message-id',
+            '2026-10-03T00:00:00Z',
+            'revocation',
+            $this->createSignature('message-id', '2026-10-03T00:00:00Z', $rawBody),
+        );
+
+        self::assertSame(204, $response->getStatusCode());
+    }
+
     private function createReceiver(
         ?TwitchHelixApiClientInterface $apiClient = null,
         ?TwitchStreamRepositoryInterface $repository = null,
         ?PlatformWebhookSubscriptionRepositoryInterface $subscriptionRepository = null,
+        ?TwitchWebhookClientInterface $webhookClient = null,
     ): ReceiveTwitchEventSubWebhook {
         return new ReceiveTwitchEventSubWebhook(
             new TwitchWebhookConfig(
                 'https://example.com/api/webhooks/twitch',
                 'eventsub-secret',
             ),
-            $this->createMock(TwitchWebhookClientInterface::class),
+            $webhookClient ?? $this->createMock(TwitchWebhookClientInterface::class),
             $apiClient ?? $this->createMock(TwitchHelixApiClientInterface::class),
             $repository ?? $this->createMock(TwitchStreamRepositoryInterface::class),
             $subscriptionRepository ?? $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class),

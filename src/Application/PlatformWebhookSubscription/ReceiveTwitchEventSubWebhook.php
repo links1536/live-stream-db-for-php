@@ -148,7 +148,8 @@ final class ReceiveTwitchEventSubWebhook
             new PlatformWebhookSubscription(
                 platformId: PlatformId::Twitch,
                 platformUserId: $userId,
-                expiresAt: null
+                expiresAt: null,
+                eventType: TwitchWebhookType::from($eventType)->value,
             )
         );
 
@@ -191,13 +192,24 @@ final class ReceiveTwitchEventSubWebhook
             ],
         );
 
-        // イベントタイプを個別に保存してないので、切れたものを即登録しなおす
+        $event = TwitchWebhookType::from($eventType);
+        $subscription = new PlatformWebhookSubscription(
+            platformId: PlatformId::Twitch,
+            platformUserId: $userId,
+            expiresAt: null,
+            eventType: $event->value,
+        );
+
+        // 再登録に失敗しても、通常の購読更新で再試行できるよう先に削除する。
+        $this->platformWebhookSubscriptionRepository->delete($subscription);
         $this->twitchWebhookApiClient->registerWebhook(
             $userId,
             [
-                TwitchWebhookType::from($eventType),
+                $event,
             ],
         );
+
+        $this->platformWebhookSubscriptionRepository->save($subscription);
 
         return Response::text('', 204);
     }
