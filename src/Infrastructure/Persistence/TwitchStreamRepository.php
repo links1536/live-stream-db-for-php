@@ -85,6 +85,52 @@ final class TwitchStreamRepository implements TwitchStreamRepositoryInterface
         ]);
     }
 
+    /**
+     * @param TwitchStream[] $streams
+     */
+    public function saveAll(array $streams, ?DateTimeImmutable $endedAt = null): void
+    {
+        if ($streams === []) {
+            return;
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($streams), '(?, ?, ?, ?, ?, ?)'));
+        $pdo = $this->connection->getConnection();
+        $stmt = $pdo->prepare(
+            sprintf(
+                'INSERT INTO twitch_streams (
+                    stream_id,
+                    user_id,
+                    title,
+                    thumbnail_url,
+                    started_at,
+                    ended_at
+                )
+                VALUES %s
+                ON DUPLICATE KEY UPDATE
+                    user_id = VALUES(user_id),
+                    title = VALUES(title),
+                    thumbnail_url = VALUES(thumbnail_url),
+                    started_at = VALUES(started_at),
+                    ended_at = COALESCE(VALUES(ended_at), ended_at)',
+                $placeholders,
+            )
+        );
+
+        $params = [];
+        $formattedEndedAt = DatabaseDateTime::formatNullable($endedAt);
+        foreach ($streams as $stream) {
+            $params[] = $stream->getId();
+            $params[] = $stream->getUserId();
+            $params[] = $stream->getTitle();
+            $params[] = $stream->getThumbnailUrl();
+            $params[] = DatabaseDateTime::format($stream->getStartedAt());
+            $params[] = $formattedEndedAt;
+        }
+
+        $stmt->execute($params);
+    }
+
     public function end(string $streamId, DateTimeImmutable $endedAt): void
     {
         $pdo = $this->connection->getConnection();
