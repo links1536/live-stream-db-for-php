@@ -6,6 +6,7 @@ namespace Tests\Unit\Application\PlatformWebhookSubscription;
 
 use App\Application\PlatformWebhookSubscription\ReceiveTwitchEventSubWebhook;
 use App\Domain\Platform\PlatformId;
+use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Domain\Twitch\TwitchStreamRepositoryInterface;
 use App\Infrastructure\Platform\Twitch\TwitchHelixApiClientInterface;
 use App\Infrastructure\Platform\Twitch\TwitchStream;
@@ -22,8 +23,25 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
 {
     public function testRespondsWithChallengeAfterVerifyingSignature(): void
     {
-        $rawBody = '{"challenge":"challenge-value"}';
-        $response = $this->createReceiver()->execute(
+        $rawBody = json_encode([
+            'challenge' => 'challenge-value',
+            'subscription' => [
+                'type' => 'stream.online',
+                'condition' => [
+                    'broadcaster_user_id' => 'user-1',
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $subscriptionRepository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
+        $subscriptionRepository->expects(self::once())
+            ->method('save')
+            ->with(self::callback(static function (PlatformWebhookSubscription $subscription): bool {
+                return $subscription->getPlatformId() === PlatformId::Twitch
+                    && $subscription->getPlatformUserId() === 'user-1'
+                    && $subscription->getExpiresAt() === null;
+            }));
+
+        $response = $this->createReceiver(subscriptionRepository: $subscriptionRepository)->execute(
             $rawBody,
             'message-id',
             '2026-10-03T00:00:00Z',
@@ -109,6 +127,7 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
     private function createReceiver(
         ?TwitchHelixApiClientInterface $apiClient = null,
         ?TwitchStreamRepositoryInterface $repository = null,
+        ?PlatformWebhookSubscriptionRepositoryInterface $subscriptionRepository = null,
     ): ReceiveTwitchEventSubWebhook {
         return new ReceiveTwitchEventSubWebhook(
             new TwitchWebhookConfig(
@@ -118,7 +137,7 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
             $this->createMock(TwitchWebhookClientInterface::class),
             $apiClient ?? $this->createMock(TwitchHelixApiClientInterface::class),
             $repository ?? $this->createMock(TwitchStreamRepositoryInterface::class),
-            $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class),
+            $subscriptionRepository ?? $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class),
             new NullLogger(),
         );
     }
