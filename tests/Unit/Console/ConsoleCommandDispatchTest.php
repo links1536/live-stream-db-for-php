@@ -6,6 +6,9 @@ namespace Tests\Unit\Console;
 
 use App\Console\Command\ForceUpdateAllPlatformWebhookSubscriptionCommand;
 use App\Console\Command\UpdateAllPlatformWebhookSubscriptionCommand;
+use App\Console\Command\SyncTwitchWebhookSubscriptionCommand;
+use App\Console\Command\SyncTwitCastingWebhookSubscriptionCommand;
+use App\Console\Command\SyncAllPlatformWebhookSubscriptionCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -16,6 +19,9 @@ final class ConsoleCommandDispatchTest extends TestCase
     public static function webhookCommands(): array
     {
         return [
+            'all sync' => ['all:webhook-subscriptions:sync', SyncAllPlatformWebhookSubscriptionCommand::class],
+            'Twitch sync' => ['twitch:webhook-subscriptions:sync', SyncTwitchWebhookSubscriptionCommand::class],
+            'TwitCasting sync' => ['twitcasting:webhook-subscriptions:sync', SyncTwitCastingWebhookSubscriptionCommand::class],
             'normal update' => ['all:webhook-subscriptions:update', UpdateAllPlatformWebhookSubscriptionCommand::class],
             'force update' => ['all:webhook-subscriptions:force-update', ForceUpdateAllPlatformWebhookSubscriptionCommand::class],
         ];

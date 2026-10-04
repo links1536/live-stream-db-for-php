@@ -11,6 +11,8 @@ use App\Infrastructure\Database\Connection;
 use App\Infrastructure\Database\DatabaseDateTime;
 use DateTimeImmutable;
 use PDO;
+use InvalidArgumentException;
+use Throwable;
 
 final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubscriptionRepositoryInterface
 {
@@ -278,6 +280,33 @@ final class PlatformWebhookSubscriptionRepository implements PlatformWebhookSubs
             'platform_user_id' => $subscription->getPlatformUserId(),
             'event_type' => $subscription->getEventType(),
         ]);
+    }
+
+    /**
+     * @param PlatformWebhookSubscription[] $subscriptions
+     */
+    public function replaceAllByPlatformId(PlatformId $platformId, array $subscriptions): void
+    {
+        foreach ($subscriptions as $subscription) {
+            if ($subscription->getPlatformId() !== $platformId) {
+                throw new InvalidArgumentException('同期対象と異なるプラットフォームの購読情報です');
+            }
+        }
+
+        $pdo = $this->connection->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare(
+                'DELETE FROM platform_webhook_subscriptions
+                WHERE platform_id = :platform_id'
+            );
+            $stmt->execute(['platform_id' => $platformId->value]);
+            $this->saveAll($subscriptions);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
     }
 
     /**

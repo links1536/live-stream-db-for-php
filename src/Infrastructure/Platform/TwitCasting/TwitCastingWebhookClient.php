@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Infrastructure\Platform\TwitCasting;
 
 use App\Infrastructure\Logging\ContextLogger;
+use App\Domain\Platform\PlatformId;
+use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 
 final class TwitCastingWebhookClient implements TwitCastingWebhookClientInterface
 {
@@ -23,6 +26,65 @@ final class TwitCastingWebhookClient implements TwitCastingWebhookClientInterfac
                 'operation' => 'twitcasting-webhook',
             ],
         );
+    }
+
+    /**
+     * @return PlatformWebhookSubscription[]
+     */
+    public function findAllSubscriptions(): array
+    {
+        $subscriptions = [];
+        $offset = 0;
+        $expectedCount = null;
+        do {
+            $response = $this->requestExecutor->get(
+                '/webhooks',
+                [
+                    'limit' => 50,
+                    'offset' => $offset
+                ],
+                $this->config->getApiBaseUrl(),
+            );
+            $rows = $response['webhooks'] ?? null;
+            $allCount = $response['all_count'] ?? null;
+            if (
+                !is_array($rows)
+                || !array_is_list($rows)
+                || !is_int($allCount)
+                || $allCount < 0
+                || ($expectedCount !== null && $expectedCount !== $allCount)
+                || count($rows) > 50
+                || $offset + count($rows) > $allCount
+                || ($rows === [] && $offset < $allCount)
+            ) {
+                throw new RuntimeException('TwitCastingの購読一覧が不正、または取得中に変更されました');
+            }
+            $expectedCount = $allCount;
+            foreach ($rows as $row) {
+                if (
+                    !is_array($row)
+                    || !is_string($row['user_id'] ?? null)
+                    || $row['user_id'] === ''
+                    || !is_string($row['event'] ?? null)
+                    || $row['event'] === ''
+                ) {
+                    throw new RuntimeException('TwitCastingの購読情報の形式が不正です');
+                }
+                $key = $row['user_id'] . ':' . $row['event'];
+                if (isset($subscriptions[$key])) {
+                    throw new RuntimeException('TwitCastingの購読一覧に重複があります');
+                }
+                $subscriptions[$key] = new PlatformWebhookSubscription(
+                    PlatformId::TwitCasting,
+                    $row['user_id'],
+                    null,
+                    $row['event'],
+                );
+            }
+            $offset += count($rows);
+        } while ($offset < $expectedCount);
+
+        return array_values($subscriptions);
     }
 
     /**
