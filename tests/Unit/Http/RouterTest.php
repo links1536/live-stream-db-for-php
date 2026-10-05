@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http;
 
+use App\Http\ApiKeyAuthentication;
 use App\Http\Response;
 use App\Http\Router;
 use Nyholm\Psr7\ServerRequest;
@@ -14,6 +15,41 @@ use Psr\Http\Message\ServerRequestInterface;
 
 final class RouterTest extends TestCase
 {
+    public function testAuthenticationFailureDoesNotDispatchOrRevealAllowedMethods(): void
+    {
+        $container = $this->createMock(ContainerInterface::class);
+        $container->expects(self::never())->method('get');
+        $router = new Router($container, new ApiKeyAuthentication('test-key'));
+        $router->add('GET', '/api/schedules', [self::class, 'unusedAction']);
+
+        foreach (['GET', 'POST', 'OPTIONS'] as $method) {
+            $response = $router->handle(new ServerRequest($method, '/api/schedules'));
+
+            self::assertSame(404, $response->getStatusCode());
+            self::assertSame('{"error":"Not Found"}', (string) $response->getBody());
+            self::assertFalse($response->hasHeader('Allow'));
+        }
+    }
+
+    public function testAuthenticatedRequestDispatchesAndWebhookNeedsNoApiKey(): void
+    {
+        $controller = new class {
+            public function index(ServerRequestInterface $request): ResponseInterface
+            {
+                return Response::text('ok');
+            }
+        };
+        $container = $this->createMock(ContainerInterface::class);
+        $container->expects(self::exactly(2))->method('get')->willReturn($controller);
+        $router = new Router($container, new ApiKeyAuthentication('test-key'));
+        $router->add('GET', '/api/schedules', [$controller::class, 'index']);
+        $router->add('POST', '/api/webhooks/twitch', [$controller::class, 'index']);
+
+        $request = (new ServerRequest('GET', '/api/schedules'))->withQueryParams(['key' => 'test-key']);
+        self::assertSame(200, $router->handle($request)->getStatusCode());
+        self::assertSame(200, $router->handle(new ServerRequest('POST', '/api/webhooks/twitch'))->getStatusCode());
+    }
+
     public function testRemovedTalentsEndpointReturnsNotFound(): void
     {
         $configuredRoutes = require __DIR__ . '/../../../config/routes/routes.php';

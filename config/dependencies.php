@@ -5,6 +5,7 @@ declare(strict_types=1);
 use function DI\autowire;
 use function DI\factory;
 
+use App\Http\ApiKeyAuthentication;
 use App\Http\Router;
 use App\Infrastructure\Database\Connection;
 use App\Infrastructure\Http\CurlHttpClient;
@@ -286,10 +287,17 @@ return [
     //==========================================
     // Routerを作成するためのファクトリー
 
+    ApiKeyAuthentication::class => factory(
+        static function () use ($getOptionalEnv): ApiKeyAuthentication {
+            return new ApiKeyAuthentication($getOptionalEnv('API_ACCESS_KEY') ?? '');
+        },
+    ),
+
     Router::class => factory(
-        static function (ContainerInterface $container): Router {
+        static function (ContainerInterface $container, ApiKeyAuthentication $apiKeyAuthentication): Router {
             $router = new Router(
                 $container,
+                $apiKeyAuthentication,
             );
 
             $routes = require __DIR__ . '/routes/routes.php';

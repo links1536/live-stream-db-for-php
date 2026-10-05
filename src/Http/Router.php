@@ -25,6 +25,7 @@ final class Router implements RequestHandlerInterface
 
     public function __construct(
         private ContainerInterface $container,
+        private ApiKeyAuthentication $apiKeyAuthentication = new ApiKeyAuthentication(''),
     ) {
     }
 
@@ -51,6 +52,10 @@ final class Router implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        if (!$this->apiKeyAuthentication->isAllowed($request)) {
+            return Response::json(['error' => 'Not Found'], 404);
+        }
+
         $method = strtoupper($request->getMethod());
         $path = $request->getUri()->getPath();
 
