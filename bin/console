@@ -16,6 +16,7 @@ use App\Console\Command\ForceUpdateTwitCastingWebhookSubscriptionCommand;
 use App\Console\Command\SyncTwitCastingWebhookSubscriptionCommand;
 
 use App\Console\Command\UpdateTwitchPlatformUsersCommand;
+use App\Console\Command\UpdateTwitchPlatformVideosCommand;
 use App\Console\Command\SyncTwitchWebhookSubscriptionCommand;
 
 use App\Console\Command\UpdateAllPlatformUsersCommand;
@@ -119,6 +120,13 @@ switch ($commandName) {
     case 'twitch:platform-users:update':
         $command = $container->get(
             UpdateTwitchPlatformUsersCommand::class,
+        );
+
+        exit($command->execute());
+
+    case 'twitch:platform-videos:update':
+        $command = $container->get(
+            UpdateTwitchPlatformVideosCommand::class,
         );
 
         exit($command->execute());

@@ -11,7 +11,7 @@ use App\Domain\Twitch\TwitchVideoRepositoryInterface;
 use App\Infrastructure\Platform\Twitch\TwitchHelixApiClientInterface;
 use Throwable;
 
-final class RefreshTwitchVideos
+final class RefreshTwitchPlatformVideos
 {
     public function __construct(
         private PlatformUserRepositoryInterface $platformUserRepository,
