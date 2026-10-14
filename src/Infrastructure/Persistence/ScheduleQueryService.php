@@ -72,16 +72,22 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
 
     private function itemsSql(): string
     {
-        return 'SELECT
+        return
+            'SELECT
                 1 AS platform_id,
                 "youtube" AS platform,
-                video_id,
+                video_id AS video_id,
                 channel_id AS platform_user_id,
-                title,
+                title AS title,
                 thumbnail_url AS thumbnail,
-                CASE WHEN is_live_streaming = 0 THEN "video" WHEN actual_end_at IS NOT NULL THEN "archived" WHEN actual_start_at IS NOT NULL THEN "live" ELSE "upcoming" END AS status,
+                CASE
+                    WHEN is_live_streaming = 0 THEN "video"
+                    WHEN actual_end_at IS NOT NULL THEN "archived"
+                    WHEN actual_start_at IS NOT NULL THEN "live"
+                    ELSE "upcoming"
+                END AS status,
                 actual_start_at AS start_at,
-                published_at,
+                published_at AS published_at,
                 COALESCE(actual_start_at, scheduled_start_at, published_at) AS display_at,
                 COALESCE(actual_end_at, actual_start_at, scheduled_start_at, published_at) AS end_at,
                 actual_start_at IS NOT NULL AND actual_end_at IS NULL AS is_live,
@@ -89,28 +95,65 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
             FROM youtube_videos
             UNION ALL
             SELECT
-                2, "twitcasting", movie_id, user_id, title,
-                COALESCE(large_thumbnail_url, small_thumbnail_url, ""),
-                CASE WHEN is_live = 1 THEN "live" ELSE "archived" END,
-                created_at, created_at, created_at,
-                CASE WHEN is_live = 1 THEN NULL ELSE DATE_ADD(created_at, INTERVAL duration SECOND) END,
-                is_live, link
+                2 AS platform_id,
+                "twitcasting" AS platform,
+                movie_id AS video_id,
+                user_id AS platform_user_id,
+                title AS title,
+                COALESCE(large_thumbnail_url, small_thumbnail_url, "") AS thumbnail,
+                CASE
+                    WHEN is_live = 1 THEN "live"
+                    ELSE "archived"
+                END AS status,
+                created_at AS start_at,
+                created_at AS published_at,
+                created_at AS display_at,
+                CASE
+                    WHEN is_live = 1 THEN NULL
+                    ELSE DATE_ADD(created_at, INTERVAL duration SECOND)
+                END AS end_at,
+                is_live AS is_live,
+                link AS url
             FROM twitcasting_movies
             UNION ALL
             SELECT
-                3, "twitch", stream_id, user_id, title,
-                REPLACE(REPLACE(thumbnail_url, "{width}", "1280"), "{height}", "720"),
-                CASE WHEN ended_at IS NULL THEN "live" ELSE "archived" END,
-                started_at, started_at, started_at, COALESCE(ended_at, started_at),
-                ended_at IS NULL, CONCAT("https://www.twitch.tv/", user_id)
+                3 AS platform_id,
+                "twitch" AS platform,
+                twitch_streams.stream_id AS video_id,
+                twitch_streams.user_id AS platform_user_id,
+                twitch_streams.title AS title,
+                REPLACE(REPLACE(twitch_streams.thumbnail_url, "{width}", "1280"), "{height}", "720") AS thumbnail,
+                CASE
+                    WHEN twitch_streams.ended_at IS NULL THEN "live"
+                    ELSE "archived"
+                END AS status,
+                twitch_streams.started_at AS start_at,
+                twitch_streams.started_at AS published_at,
+                twitch_streams.started_at AS display_at,
+                COALESCE(twitch_streams.ended_at, twitch_streams.started_at) AS end_at,
+                twitch_streams.ended_at IS NULL AS is_live,
+                CONCAT("https://www.twitch.tv/", twitch_users.display_id) AS url
             FROM twitch_streams
+            INNER JOIN platform_users AS twitch_users
+                ON twitch_streams.user_id = twitch_users.platform_user_id
+            LEFT JOIN twitch_videos archives
+                ON twitch_streams.stream_id = archives.stream_id
+            WHERE archives.stream_id IS NULL
             UNION ALL
             SELECT
-                3, "twitch", video_id, user_id, title,
-                REPLACE(REPLACE(thumbnail_url, "%{width}", "1280"), "%{height}", "720"),
-                "archived", created_at, published_at, created_at,
-                DATE_ADD(created_at, INTERVAL duration SECOND), 0,
-                CONCAT("https://www.twitch.tv/videos/", video_id)
+                3 AS platform_id,
+                "twitch" AS platform,
+                video_id AS video_id,
+                user_id AS platform_user_id,
+                title AS title,
+                REPLACE(REPLACE(thumbnail_url, "%{width}", "1280"), "%{height}", "720") AS thumbnail,
+                "archived" AS status,
+                created_at AS start_at,
+                published_at AS published_at,
+                created_at AS display_at,
+                DATE_ADD(created_at, INTERVAL duration SECOND) AS end_at,
+                0 AS is_live,
+                CONCAT("https://www.twitch.tv/videos/", video_id) AS url
             FROM twitch_videos';
     }
 }
