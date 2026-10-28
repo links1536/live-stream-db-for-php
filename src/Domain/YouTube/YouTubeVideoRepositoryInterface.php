@@ -12,6 +12,9 @@ interface YouTubeVideoRepositoryInterface
     /** @return string[] */
     public function findIds(): array;
 
+    /** @return list<string> */
+    public function findIdsForRefresh(YouTubeVideoRefreshGroup $group, DateTimeImmutable $now): array;
+
     /** @param YouTubeVideo[] $videos */
     public function saveAll(array $videos): void;
 
