@@ -48,6 +48,10 @@ switch ($commandName) {
 
         exit($command->execute());
 
+    case 'youtube:platform-videos:rss-fetch':
+        $command = $container->get(\App\Console\Command\FetchYouTubeRssPlatformVideosCommand::class);
+        exit($command->execute());
+
     case 'youtube:platform-videos:update':
         $command = $container->get(
             UpdateYouTubePlatformVideosCommand::class,

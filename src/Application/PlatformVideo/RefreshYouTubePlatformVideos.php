@@ -32,7 +32,7 @@ final class RefreshYouTubePlatformVideos
         ]);
     }
 
-    public function execute(): void
+    public function execute(): bool
     {
         // 判定用にユーザーIDを取得
         $platformUserIds = $this->platformUserRepository->findPlatformUserIdsByPlatformId(PlatformId::YouTube);
@@ -58,7 +58,7 @@ final class RefreshYouTubePlatformVideos
                 ],
             );
 
-            return;
+            return true;
         }
 
         // platform_user_idが判明しているものはまとめて取得
@@ -67,16 +67,20 @@ final class RefreshYouTubePlatformVideos
             self::MAX_CHANNEL_IDS_PER_REQUEST,
         );
 
+        $successful = true;
         foreach ($chunks as $videoIdChunk) {
-            $this->updatePlatformVideos($registeredChannelIds, $videoIdChunk);
+            if (!$this->updatePlatformVideos($registeredChannelIds, $videoIdChunk)) {
+                $successful = false;
+            }
         }
+        return $successful;
     }
 
     /**
      * @param array<string, true> $registeredChannelIds
      * @param string[] $platformVideoIds
      */
-    private function updatePlatformVideos(array $registeredChannelIds, array $platformVideoIds): void
+    private function updatePlatformVideos(array $registeredChannelIds, array $platformVideoIds): bool
     {
         $this->logger->debug(
             '[YouTube 動画更新] 一括開始',
@@ -95,7 +99,7 @@ final class RefreshYouTubePlatformVideos
                     'exception' => $e,
                 ],
             );
-            return;
+            return false;
         }
 
         $platformVideos = [];
@@ -168,5 +172,6 @@ final class RefreshYouTubePlatformVideos
                 'completedUpdateTargetCount' => count($receivedIds),
             ],
         );
+        return true;
     }
 }
