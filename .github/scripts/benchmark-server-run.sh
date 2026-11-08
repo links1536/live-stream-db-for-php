@@ -35,7 +35,7 @@ trap 'cleanup_on_exit "$?"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# ネットワーク名の確保を、同じ実行 ID の多重起動に対する排他とする。
+# ネットワーク名を確保し、同じ実行IDでの多重起動を防ぐ。
 $BENCHMARK_ENGINE network create --label "$BENCHMARK_LABEL" "$BENCHMARK_PREFIX" >/dev/null
 network_created=1
 
