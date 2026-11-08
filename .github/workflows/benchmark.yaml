@@ -1,0 +1,85 @@
+name: Benchmark
+
+on:
+  pull_request:
+    paths:
+      - '.github/scripts/benchmark-*.sh'
+      - '.github/workflows/benchmark.yaml'
+      - 'sandbox/Benchmark/**'
+      - 'tests/Unit/Benchmark/**'
+      - 'tests/Integration/Benchmark/**'
+  workflow_dispatch:
+    inputs:
+      rows:
+        description: Synthetic rows per data kind (four kinds)
+        default: '250'
+        required: true
+        type: string
+      iterations:
+        description: Measured requests per scenario
+        default: '200'
+        required: true
+        type: string
+      warmup:
+        description: Warmup requests per scenario
+        default: '20'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BENCHMARK_RUN_ID: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      BENCHMARK_ROWS: ${{ inputs.rows || '250' }}
+      BENCHMARK_ITERATIONS: ${{ inputs.iterations || '200' }}
+      BENCHMARK_WARMUP: ${{ inputs.warmup || '20' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell scripts
+        run: |
+          for file in .github/scripts/benchmark-*.sh; do bash -n "$file"; done
+          bash -n tests/Integration/Benchmark/harness-test.sh
+          shellcheck .github/scripts/benchmark-*.sh tests/Integration/Benchmark/harness-test.sh
+      - name: Start benchmark server
+        run: bash .github/scripts/benchmark-server-run.sh
+      - name: Check benchmark PHP and unit tests
+        run: |
+          tar -cf - tests/Unit/Benchmark | docker exec -i "livestreamdb-benchmark-$BENCHMARK_RUN_ID-php" tar -xf -
+          docker exec "livestreamdb-benchmark-$BENCHMARK_RUN_ID-php" vendor/bin/phpcs --standard=PSR12 sandbox/Benchmark tests/Unit/Benchmark
+          docker exec "livestreamdb-benchmark-$BENCHMARK_RUN_ID-php" vendor/bin/phpstan analyse --level=6 --no-progress sandbox/Benchmark tests/Unit/Benchmark
+          docker exec "livestreamdb-benchmark-$BENCHMARK_RUN_ID-php" vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/Unit/Benchmark
+      - name: Verify benchmark failure handling
+        run: bash tests/Integration/Benchmark/harness-test.sh
+      - name: Run benchmark client
+        run: bash .github/scripts/benchmark-client-run.sh
+      - name: Publish benchmark summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          path = pathlib.Path('sandbox/Benchmark/results') / os.environ['BENCHMARK_RUN_ID'] / 'result.json'
+          if path.exists():
+              result = json.loads(path.read_text())
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+                  out.write('## Benchmark\n\n')
+                  out.write(f"Status: {result['status']}; concurrency: 1.\n\n")
+                  out.write('| Scenario | Success | Failure | req/s | p50 ms | p95 ms | p99 ms |\n')
+                  out.write('| --- | ---: | ---: | ---: | ---: | ---: | ---: |\n')
+                  for name, item in result['scenarios'].items():
+                      latency = item['latency'] or dict.fromkeys(['p50_ms', 'p95_ms', 'p99_ms'], 0)
+                      out.write(f"| {name} | {item['successes']} | {item['failures']} | {item['successful_requests_per_second']:.2f} | {latency['p50_ms']:.2f} | {latency['p95_ms']:.2f} | {latency['p99_ms']:.2f} |\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-${{ github.run_id }}-${{ github.run_attempt }}
+          path: sandbox/Benchmark/results/${{ env.BENCHMARK_RUN_ID }}/result.json
+          if-no-files-found: warn
+      - name: Stop benchmark server
+        if: always()
+        run: bash .github/scripts/benchmark-server-stop.sh
