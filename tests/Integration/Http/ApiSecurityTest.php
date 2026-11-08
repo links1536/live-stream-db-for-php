@@ -20,7 +20,7 @@ final class ApiSecurityTest extends TestCase
     {
         $baseUrl = getenv('SECURITY_TEST_BASE_URL');
         if ($baseUrl === false || $baseUrl === '') {
-            self::markTestSkipped('実行条件: 実行者 が SECURITY_TEST_BASE_URL を 指定する。');
+            self::markTestSkipped('実行条件: SECURITY_TEST_BASE_URLを指定してください。');
         }
         self::assertContains(parse_url($baseUrl, PHP_URL_HOST), ['localhost', '127.0.0.1', 'nginx']);
         self::assertSame('http', parse_url($baseUrl, PHP_URL_SCHEME));
@@ -31,7 +31,7 @@ final class ApiSecurityTest extends TestCase
     /** @return iterable<string, array{string, string, string}> */
     public static function unauthorizedRequests(): iterable
     {
-        // HTTP テスト は、PHP に 到達するメソッド を 検証する。
+        // HTTPテストでは、PHPに到達するメソッドを検証する。
         foreach (ApiSecurityUnitTest::unauthorizedRequests() as $name => [$method, $path, $query]) {
             if ($method === 'TRACE') {
                 continue;
@@ -153,7 +153,7 @@ final class ApiSecurityTest extends TestCase
             $statement->execute([$prefix . '-a', $prefix . '-b']);
             self::assertSame(2, (int) $statement->fetchColumn());
         } finally {
-            // テスト は、検証用 に 投入した行 だけ を 削除する。
+            // 検証用に追加した行だけを削除する。
             foreach (['a', 'b'] as $suffix) {
                 $id = $prefix . '-' . $suffix;
                 $pdo->prepare('DELETE FROM youtube_videos WHERE video_id = ?')->execute([$id]);
@@ -232,7 +232,7 @@ final class ApiSecurityTest extends TestCase
             self::assertSame(
                 $expectedSaved,
                 (int) $statement->fetchColumn(),
-                'HTTP ' . $response['status'] . ': API が、challenge の 検証後 だけ 購読 を 保存する。',
+                'HTTP ' . $response['status'] . ': challengeの検証結果と購読の保存状態が一致しません。',
             );
             self::assertSame($expectedStatus, $response['status']);
             if ($expectedStatus === 200) {
@@ -280,7 +280,7 @@ final class ApiSecurityTest extends TestCase
             self::assertSame(
                 0,
                 (int) $statement->fetchColumn(),
-                'HTTP ' . $response['status'] . ': API が、過大な lease を 保存している。',
+                'HTTP ' . $response['status'] . ': 過大なリース期間の購読が保存されています。',
             );
             self::assertSame(400, $response['status']);
         } finally {
@@ -298,7 +298,7 @@ final class ApiSecurityTest extends TestCase
     private function connection(): PDO
     {
         $database = $this->environment('TEST_DB_NAME');
-        self::assertStringEndsWith('_test', $database, '実行条件: HTTP テスト が 専用 DB を 使用する。');
+        self::assertStringEndsWith('_test', $database, '実行条件: HTTPテストには専用のテストDBを指定してください。');
         return new PDO(
             sprintf(
                 'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
@@ -321,8 +321,8 @@ final class ApiSecurityTest extends TestCase
     private function environment(string $name): string
     {
         $value = getenv($name);
-        self::assertIsString($value, "実行条件: 実行者 が $name を 指定する。");
-        self::assertNotSame('', $value, "設定値 $name は、空である。");
+        self::assertIsString($value, "実行条件: 環境変数{$name}を指定してください。");
+        self::assertNotSame('', $value, "環境変数{$name}が空です。");
         return $value;
     }
 
@@ -345,7 +345,7 @@ final class ApiSecurityTest extends TestCase
             CURLOPT_PATH_AS_IS => true,
         ]);
         $raw = curl_exec($curl);
-        self::assertIsString($raw, 'HTTP クライアント が、検証用サーバー に 接続できない。');
+        self::assertIsString($raw, '検証用HTTPサーバーから応答を取得できません。');
         $headerSize = curl_getinfo($curl, CURLINFO_HEADER_SIZE);
         $responseHeaders = [];
         foreach (explode("\r\n", substr($raw, 0, $headerSize)) as $line) {

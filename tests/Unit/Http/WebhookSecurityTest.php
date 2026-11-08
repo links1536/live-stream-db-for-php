@@ -312,8 +312,8 @@ final class WebhookSecurityTest extends TestCase
         $request = $this->twitchRequest($body, 'revocation');
 
         self::assertSame(204, $this->router->handle($request)->getStatusCode());
-        // テスト は、新しい Stream で 同じ本文 を 再送する。
-        // 新しい Stream は、読み取り位置 が EOF になる影響 を 除く。
+        // 同じ本文を新しいストリームで再送する。
+        // 読み取り位置が末尾に到達したストリームを再利用しない。
         $retry = $request->withBody(\Nyholm\Psr7\Stream::create($body));
         self::assertSame(204, $this->router->handle($retry)->getStatusCode());
     }
