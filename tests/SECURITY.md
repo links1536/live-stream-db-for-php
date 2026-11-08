@@ -199,6 +199,90 @@ PHPStan は、本体 の 配列要素型 に関する 既存 の 8 エラー を
 
 Codex は、既存エラー を 隠す設定変更 と 無関係な修正 を 実行していない。
 
+## 期待値 の 根拠 と 未確定事項
+
+API キー の 認証結果 は、AGENTS.md の HTTP 認証仕様 を 根拠 とする。
+
+SQL 検証 は、事務所 の 絞り込み と データ保全 を 不変条件 とする。
+
+Twitch challenge の 型検証 は、文字列 の challenge を 返す契約 を 根拠 とする。
+
+Codex は、次 の 具体的な動作 を 仕様確認事項 として 扱う。
+
+| 対象 | 未確定事項 | 現在 の テスト案 |
+| --- | --- | --- |
+| 不正 JSON・不正な構造 | HTTP 400 と HTTP 403 の 優先順位、未知イベント の 応答 | 不正入力 は HTTP 400 |
+| Twitch の 日時 | 未来日時 の 許容差、古い通知 の 拒否コード | 大幅な未来 と 11 分前 を HTTP 403 |
+| YouTube の 複数 entry | 不正 entry だけ を 除外する方針 と フィード全体 を 拒否する方針 | 正常な entry の 保存 を 継続 |
+| YouTube の lease | 許容上限、範囲外 の 拒否 と 上限制限 の 選択 | 過大値 は HTTP 400、保存なし |
+
+現在 の assertion は、改善案 の 再現条件 として 維持している。
+
+Codex は、未確定 の 期待値 を 確定仕様 として 扱わない。
+
+不合格件数 は、確定した不具合 の 件数 ではない。
+
+PR レビュー は、確認済み の 実際の結果 と 未確定 の 期待値 を 区別する。
+
+## Mutation Testing
+
+検証担当者 は、PHP 8.5.9 の 隔離した一時コピー で キー比較 を 変更した。
+
+変更対象 は、コピー内 の `hash_equals($this->key, $key)` である。
+
+誤実装 は、コピー内 の 比較 を `($this->key == $key)` に 置換した。
+
+本体ファイル の ハッシュ は、検証前後 で 一致した。
+
+| 実行対象 | 対象テスト数 | 成功 | Failure | Error | skip | 終了コード |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 元 の 実装 | 1 | 1 | 0 | 0 | 0 | 0 |
+| 隔離した誤実装 | 1 | 0 | 1 | 0 | 0 | 1 |
+
+既存 の `testNumericLookingHashesCannotBypassStrictKeyComparison` は、誤実装 を 検出した。
+
+1. 検証担当者 は、認証クラス を 検証専用ディレクトリ に コピーする。
+2. 検証担当者 は、コピー内 の 比較 だけ を 緩い比較 に 置換する。
+3. 検証担当者 は、コピー を `auto_prepend_file` で 先に読み込み、対象テスト を 実行する。
+4. 検証担当者 は、本体ファイル の ハッシュ が 不変であること を 確認する。
+
+```powershell
+php vendor/bin/phpunit tests/Unit/Http/ApiSecurityTest.php --filter testNumericLookingHashesCannotBypassStrictKeyComparison --no-progress
+php -d auto_prepend_file=<隔離したコピーのパス> vendor/bin/phpunit tests/Unit/Http/ApiSecurityTest.php --filter testNumericLookingHashesCannotBypassStrictKeyComparison --no-progress
+```
+
+## 実行コマンド と 終了状態
+
+全テスト の 実行コマンド は、次 の とおりである。
+
+```powershell
+podman exec livestreamdb-security-php composer test -- --no-progress --log-junit results-all.xml
+```
+
+| 実行対象 | テスト数 | 成功 | Failure | Error | skip | 終了コード |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 全テスト | 911 | 816 | 28 | 67 | 0 | 2 |
+
+追加 PHP の 規約チェック は、次 の コマンド で 成功した。
+
+```powershell
+podman exec livestreamdb-security-php php vendor/bin/phpcs tests/Unit/Http/ApiSecurityTest.php tests/Unit/Http/WebhookSecurityTest.php tests/Integration/Http/ApiSecurityTest.php
+```
+
+規約チェック の 終了コード は、0 である。
+
+全体 の 規約チェック は、既存 の 18 違反 を 検出し、終了コード 3 を 返した。
+
+PHPStan の 既存 の 8 エラー は、記録済みである。
+
+SSH 側 の PHPStan 終了コード は、個別 に 記録していない。
+
+### 未検証 の 重要ケース
+
+- 同時受信 の 競合 と、重複抑止 の 永続化方式 は、未検証である。
+- DB 書き込み途中 の 障害 と、タイムアウト時 の 状態回復 は、未検証である。
+- 大容量本文 の 資源使用量 と、長時間 の 負荷耐性 は、未検証である。
+
 ## GitHub Issues
 
 Codex は、GitHub App **LinksIssueBot** 名義 で Issue を 作成した。
