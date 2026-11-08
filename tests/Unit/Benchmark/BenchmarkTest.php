@@ -11,12 +11,15 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 3) . '/sandbox/Benchmark/Configuration.php';
-require_once dirname(__DIR__, 3) . '/sandbox/Benchmark/Statistics.php';
-require_once dirname(__DIR__, 3) . '/sandbox/Benchmark/ScheduleResponse.php';
-
 final class BenchmarkTest extends TestCase
 {
+    public static function setUpBeforeClass(): void
+    {
+        require_once dirname(__DIR__, 3) . '/sandbox/Benchmark/Configuration.php';
+        require_once dirname(__DIR__, 3) . '/sandbox/Benchmark/Statistics.php';
+        require_once dirname(__DIR__, 3) . '/sandbox/Benchmark/ScheduleResponse.php';
+    }
+
     public function testNearestRankPercentilesAndMeanUseKnownDistribution(): void
     {
         $samples = array_map(static fn (int $value): float => (float) $value, range(100, 1));
@@ -110,7 +113,10 @@ final class BenchmarkTest extends TestCase
         $cases = ['duplicate' => [$row, $row], 'missing title' => [array_diff_key($row, ['title' => true])],
             'invalid platform' => [array_replace($row, ['platform' => 'unknown'])]];
         foreach ($cases as $name => $items) {
-            yield $name => [json_encode(['updated_at' => 'x', 'all_schedules' => $items], JSON_THROW_ON_ERROR), count($items)];
+            yield $name => [
+                json_encode(['updated_at' => 'x', 'all_schedules' => $items], JSON_THROW_ON_ERROR),
+                count($items),
+            ];
         }
     }
 

@@ -31,7 +31,11 @@ try {
         'percentile_method' => 'nearest-rank',
         'fixture' => $fixture,
     ];
-    foreach (['all' => [4 * $rows, null], 'agency' => [4 * (int) ceil($rows / 2), 'benchmark-even']] as $name => $case) {
+    $cases = [
+        'all' => [4 * $rows, null],
+        'agency' => [4 * (int) ceil($rows / 2), 'benchmark-even'],
+    ];
+    foreach ($cases as $name => $case) {
         [$expectedRows, $agency] = $case;
         $path = $agency === null ? '/api/schedules' : '/api/agencies/' . $agency . '/schedules';
         // 接続先とキーは、専用ネットワーク内の合成環境に固定する。
