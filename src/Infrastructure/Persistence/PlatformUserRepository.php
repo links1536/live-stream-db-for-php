@@ -164,9 +164,9 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
     {
         $pdo = $this->connection->getConnection();
 
-        // INSERT INTO は新規追加
-        // ON DUPLICATE KEY は主キーの競合
-        // 主キー競合時は UPDATE に切り替える
+        // INSERT INTOで新しい行を追加する。
+        // ON DUPLICATE KEYはキーの競合を検出する。
+        // キーが競合する場合は、UPDATEで既存行を更新する。
         $stmt = $pdo->prepare(
             'INSERT INTO platform_users (
                 platform_id,
@@ -210,9 +210,9 @@ final class PlatformUserRepository implements PlatformUserRepositoryInterface
         // (?, ?, ?...) を繰り返す形でつくる
         $placeholders = implode(', ', array_fill(0, count($users), '(?, ?, ?, ?, ?, ?)'));
 
-        // INSERT INTO は新規追加
-        // ON DUPLICATE KEY は主キーの競合
-        // 主キー競合時は UPDATE に切り替える
+        // INSERT INTOで新しい行を追加する。
+        // ON DUPLICATE KEYはキーの競合を検出する。
+        // キーが競合する場合は、UPDATEで既存行を更新する。
         $stmt = $pdo->prepare(
             sprintf(
                 'INSERT INTO platform_users (

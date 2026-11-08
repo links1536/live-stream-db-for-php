@@ -78,9 +78,9 @@ final class PlatformVideoUpdateTargetRepository implements PlatformVideoUpdateTa
     {
         $pdo = $this->connection->getConnection();
 
-        // INSERT INTO は新規追加
-        // ON DUPLICATE KEY は主キーの競合
-        // 主キー競合時は UPDATE に切り替える
+        // INSERT INTOで新しい行を追加する。
+        // ON DUPLICATE KEYはキーの競合を検出する。
+        // キーが競合する場合は、UPDATEで既存行を更新する。
         $stmt = $pdo->prepare(
             'INSERT INTO platform_video_update_targets (
                 platform_id,

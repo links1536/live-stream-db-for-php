@@ -36,7 +36,7 @@ final class SyncTwitchWebhookSubscriptions
         $subscriptions = [];
         foreach ($remoteSubscriptions as $subscription) {
             if (!isset($knownUsers[$subscription->getPlatformUserId()])) {
-                $this->logger->warning('[Webhook 購読同期] 未登録ユーザーを除外', [
+                $this->logger->warning('[Webhook購読同期] 未登録ユーザーを除外', [
                     'userId' => $subscription->getPlatformUserId(),
                     'eventType' => $subscription->getEventType(),
                 ]);
@@ -46,7 +46,7 @@ final class SyncTwitchWebhookSubscriptions
         }
 
         $this->platformWebhookSubscriptionRepository->replaceAllByPlatformId(PlatformId::Twitch, $subscriptions);
-        $this->logger->info('[Webhook 購読同期] 完了', [
+        $this->logger->info('[Webhook購読同期] 完了', [
             'remoteCount' => count($remoteSubscriptions),
             'savedCount' => count($subscriptions),
             'excludedCount' => count($remoteSubscriptions) - count($subscriptions),

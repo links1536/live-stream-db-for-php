@@ -39,7 +39,7 @@ final class RefreshTwitchPlatformUsers
 
         if ($platformDisplayIds === []) {
             $this->logger->info(
-                '[Twitch ユーザー更新] 対象なし',
+                '[Twitchユーザー更新] 対象なし',
                 [
                     'displayIdCount' => 0,
                     'requestCount' => 0,
@@ -49,7 +49,7 @@ final class RefreshTwitchPlatformUsers
         }
 
         $this->logger->info(
-            '[Twitch ユーザー更新] 対象を取得',
+            '[Twitchユーザー更新] 対象を取得',
             [
                 'displayIdCount' => count($platformDisplayIds),
             ],
@@ -87,7 +87,7 @@ final class RefreshTwitchPlatformUsers
             );
         } catch (Throwable $e) {
             $this->logger->error(
-                '[Twitch ユーザー更新] 一括更新に失敗',
+                '[Twitchユーザー更新] 一括更新に失敗',
                 [
                     'requestCount' => count($userLogins),
                     'exception' => $e,
@@ -112,7 +112,7 @@ final class RefreshTwitchPlatformUsers
             );
 
             $this->logger->info(
-                '[Twitch ユーザー更新] 更新',
+                '[Twitchユーザー更新] 更新',
                 [
                     'platformUserId' => $twitchUser->getId(),
                     'displayId' => $displayId,

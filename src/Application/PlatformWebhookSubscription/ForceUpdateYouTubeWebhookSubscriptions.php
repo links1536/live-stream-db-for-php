@@ -34,7 +34,7 @@ final class ForceUpdateYouTubeWebhookSubscriptions
 
         if ($platformUserIds === []) {
             $this->logger->debug(
-                '[Webhook 購読強制更新] 対象なし',
+                '[Webhook購読強制更新] 対象なし',
                 [
                     'targetCount' => 0,
                 ],
@@ -44,7 +44,7 @@ final class ForceUpdateYouTubeWebhookSubscriptions
         }
 
         $this->logger->info(
-            '[Webhook 購読強制更新] 開始',
+            '[Webhook購読強制更新] 開始',
             [
                 'targetCount' => count($platformUserIds),
             ],
@@ -52,7 +52,7 @@ final class ForceUpdateYouTubeWebhookSubscriptions
 
         foreach ($platformUserIds as $platformUserId) {
             $this->logger->debug(
-                '[Webhook 購読強制更新] 対象',
+                '[Webhook購読強制更新] 対象',
                 [
                     'channelId' => $platformUserId,
                 ],
@@ -62,7 +62,7 @@ final class ForceUpdateYouTubeWebhookSubscriptions
                 $this->youTubeWebSubClient->subscribe($platformUserId);
             } catch (Throwable $e) {
                 $this->logger->error(
-                    '[Webhook 購読強制更新] 失敗',
+                    '[Webhook購読強制更新] 失敗',
                     [
                         'channelId' => $platformUserId,
                         'exception' => $e,

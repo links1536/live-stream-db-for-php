@@ -41,7 +41,7 @@ final class UpdateYouTubeWebhookSubscriptions
 
         if ($platformUserIds === []) {
             $this->logger->debug(
-                '[Webhook 購読更新] 対象なし',
+                '[Webhook購読更新] 対象なし',
                 [
                     'subscriptionRequiredBefore' => DatabaseDateTime::format($subscriptionRequiredBefore),
                     'targetCount' => 0,
@@ -52,7 +52,7 @@ final class UpdateYouTubeWebhookSubscriptions
         }
 
         $this->logger->info(
-            '[Webhook 購読更新] 開始',
+            '[Webhook購読更新] 開始',
             [
                 'subscriptionRequiredBefore' => DatabaseDateTime::format($subscriptionRequiredBefore),
                 'targetCount' => count($platformUserIds),
@@ -61,7 +61,7 @@ final class UpdateYouTubeWebhookSubscriptions
 
         foreach ($platformUserIds as $platformUserId) {
             $this->logger->debug(
-                '[Webhook 購読更新] 対象',
+                '[Webhook購読更新] 対象',
                 [
                     'channelId' => $platformUserId,
                     'subscriptionRequiredBefore' => DatabaseDateTime::format($subscriptionRequiredBefore),
@@ -72,7 +72,7 @@ final class UpdateYouTubeWebhookSubscriptions
                 $this->youTubeWebSubClient->subscribe($platformUserId);
             } catch (Throwable $e) {
                 $this->logger->error(
-                    '[Webhook 購読更新] 失敗',
+                    '[Webhook購読更新] 失敗',
                     [
                         'channelId' => $platformUserId,
                         'exception' => $e,

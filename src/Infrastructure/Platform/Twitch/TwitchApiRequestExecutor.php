@@ -99,7 +99,7 @@ final class TwitchApiRequestExecutor
     {
         $queryParts = [];
 
-        // 配列が渡されたときは api?login=xxxx&login=yyyy&login=zzzz といった形で組み立てる
+        // 配列の各値を、api?login=xxxx&login=yyyy&login=zzzzのようなクエリに展開する。
         foreach ($parameters as $name => $value) {
             if (is_array($value)) {
                 foreach ($value as $item) {

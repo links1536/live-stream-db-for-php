@@ -38,7 +38,7 @@ final class UpdateTwitchWebhookSubscriptions
 
     private function updateEvent(TwitchWebhookType $event): void
     {
-        // Twitch Webhook は有効期限を持たないため、対象イベントが未登録のチャンネルだけを対象にする。
+        // TwitchのWebhookには有効期限がないため、対象イベントが未登録のチャンネルだけを対象にする。
         $platformUserIds = $this->platformWebhookSubscriptionRepository->findPlatformUserIdsBySubscriptionRequired(
             PlatformId::Twitch,
             null,
@@ -47,7 +47,7 @@ final class UpdateTwitchWebhookSubscriptions
 
         if ($platformUserIds === []) {
             $this->logger->debug(
-                '[Webhook 購読更新] 対象なし',
+                '[Webhook購読更新] 対象なし',
                 [
                     'targetCount' => 0,
                     'eventType' => $event->value,
@@ -58,7 +58,7 @@ final class UpdateTwitchWebhookSubscriptions
         }
 
         $this->logger->info(
-            '[Webhook 購読更新] 開始',
+            '[Webhook購読更新] 開始',
             [
                 'targetCount' => count($platformUserIds),
                 'eventType' => $event->value,
@@ -68,7 +68,7 @@ final class UpdateTwitchWebhookSubscriptions
         $subscriptions = [];
         foreach ($platformUserIds as $platformUserId) {
             $this->logger->debug(
-                '[Webhook 購読更新] 対象',
+                '[Webhook購読更新] 対象',
                 [
                     'userId' => $platformUserId,
                     'eventType' => $event->value,
@@ -88,7 +88,7 @@ final class UpdateTwitchWebhookSubscriptions
                 );
             } catch (Throwable $e) {
                 $this->logger->error(
-                    '[Webhook 購読更新] 失敗',
+                    '[Webhook購読更新] 失敗',
                     [
                         'userId' => $platformUserId,
                         'eventType' => $event->value,

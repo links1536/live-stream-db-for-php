@@ -45,7 +45,7 @@ final class ForceUpdateTwitCastingWebhookSubscriptions
 
         if ($platformUserIds === []) {
             $this->logger->debug(
-                '[Webhook 購読強制更新] 対象なし',
+                '[Webhook購読強制更新] 対象なし',
                 [
                     'targetCount' => 0,
                     'eventType' => $event->value,
@@ -56,7 +56,7 @@ final class ForceUpdateTwitCastingWebhookSubscriptions
         }
 
         $this->logger->info(
-            '[Webhook 購読強制更新] 開始',
+            '[Webhook購読強制更新] 開始',
             [
                 'targetCount' => count($platformUserIds),
                 'eventType' => $event->value,
@@ -66,7 +66,7 @@ final class ForceUpdateTwitCastingWebhookSubscriptions
         $subscriptions = [];
         foreach ($platformUserIds as $platformUserId) {
             $this->logger->debug(
-                '[Webhook 購読強制更新] 対象',
+                '[Webhook購読強制更新] 対象',
                 [
                     'userId' => $platformUserId,
                     'eventType' => $event->value,
@@ -86,7 +86,7 @@ final class ForceUpdateTwitCastingWebhookSubscriptions
                 );
             } catch (Throwable $e) {
                 $this->logger->error(
-                    '[Webhook 購読強制更新] 失敗',
+                    '[Webhook購読強制更新] 失敗',
                     [
                         'userId' => $platformUserId,
                         'eventType' => $event->value,

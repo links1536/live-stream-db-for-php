@@ -54,7 +54,7 @@ final class YouTubeRssClientTest extends TestCase
                 . '<entry><yt:videoId>video</yt:videoId><yt:channelId>other</yt:channelId></entry></feed>',
         ));
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('YouTube RSS の動画情報が不正です');
+        $this->expectExceptionMessage('YouTube RSSの動画情報が不正です');
         (new YouTubeRssClient($http))->findVideoIdsByChannelId('UCxvlgkpP5z98LsRudHN_Ucg');
     }
 
@@ -73,7 +73,7 @@ final class YouTubeRssClientTest extends TestCase
             $http->method('get')->willReturn(new HttpResponse(200, $body));
             try {
                 (new YouTubeRssClient($http))->findVideoIdsByChannelId('channel');
-                self::fail('不正な RSS は失敗として扱う必要があります');
+                self::fail('不正なRSSは失敗として扱います。');
             } catch (RuntimeException) {
                 self::assertTrue(true);
             }

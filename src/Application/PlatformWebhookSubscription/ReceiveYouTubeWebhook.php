@@ -43,7 +43,7 @@ final class ReceiveYouTubeWebhook
 
         // 生データ取得（※署名検証のため加工禁止）
         if ($rawBody === '') {
-            $this->logger->error('ボディが空です');
+            $this->logger->error('リクエスト本文が空です');
             return Response::text('', 400);
         }
 
@@ -169,7 +169,7 @@ final class ReceiveYouTubeWebhook
         } elseif (count($updates) > 1) {
             $this->platformVideoUpdateTargetRepository->saveAll($updates);
         }
-        // 通知するものがない場合も 200 を返す
+        // 通知内容が空の場合もHTTP 200を返す。
         return Response::text('', 200);
     }
 

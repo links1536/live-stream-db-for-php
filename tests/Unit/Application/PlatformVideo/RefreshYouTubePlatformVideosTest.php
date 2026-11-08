@@ -92,8 +92,7 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         $apiClient = $this->createMock(YouTubeDataApiClientInterface::class);
         $platformUserRepository = $this->createPlatformUserRepository(['channel-id']);
 
-        // RefreshYouTubePlatformVideos::execute が呼び出す、
-        // それぞれのリポジトリのfindIdsByPlatformIdの返り値を決め打ちで指定する
+        // 各リポジトリのfindIdsByPlatformIdが返すIDを固定する。
         $platformVideoRepository->method('findIds')->willReturn(['video-id']);
         $updateTargetRepository->method('findIdsByPlatformId')->willReturn([]);
 
@@ -109,7 +108,7 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         $logger->expects(self::once())
             ->method('warning')
             ->with(
-                '[YouTube 動画更新] 公開設定が未知です',
+                '[YouTube動画更新] 公開設定が未知です',
                 [
                     'platform' => 'youtube',
                     'operation' => 'platform-video-refresh',
@@ -147,7 +146,7 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         $logger->expects(self::once())
             ->method('debug')
             ->with(
-                '[YouTube 動画更新] 対象なし',
+                '[YouTube動画更新] 対象なし',
                 [
                     'platform' => 'youtube',
                     'operation' => 'platform-video-refresh',

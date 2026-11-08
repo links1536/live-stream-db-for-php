@@ -42,7 +42,7 @@ final class RefreshTwitCastingPlatformVideos
 
         if ($platformUserIds === []) {
             $this->logger->debug(
-                '[TwitCasting 動画更新] 対象なし',
+                '[TwitCasting動画更新] 対象なし',
                 [
                     'requestCount' => 0,
                 ],
@@ -74,7 +74,7 @@ final class RefreshTwitCastingPlatformVideos
 
         if ($requestIds === []) {
             $this->logger->debug(
-                '[TwitCasting 動画更新] 対象なし',
+                '[TwitCasting動画更新] 対象なし',
                 [
                     'registeredVideoCount' => count($platformVideoIds),
                     'updateTargetCount' => count($updateTargetIds),
@@ -97,7 +97,7 @@ final class RefreshTwitCastingPlatformVideos
             $movies = $this->twitCastingApiClient->findVideosByUserId($userId);
         } catch (Throwable $e) {
             $this->logger->error(
-                '[TwitCasting 動画更新] 一括更新に失敗',
+                '[TwitCasting動画更新] 一括更新に失敗',
                 [
                     'userId' => $userId,
                     'exception' => $e,
@@ -116,7 +116,7 @@ final class RefreshTwitCastingPlatformVideos
     private function updatePlatformVideosByPlatformVideoIds(array $registeredUserIds, array $platformVideoIds): void
     {
         $this->logger->debug(
-            '[TwitCasting 動画更新] 一括開始',
+            '[TwitCasting動画更新] 一括開始',
             [
                 'requestCount' => count($platformVideoIds),
             ],
@@ -128,7 +128,7 @@ final class RefreshTwitCastingPlatformVideos
                 $movies[] = $this->twitCastingApiClient->findVideoById($platformVideoId);
             } catch (Throwable $e) {
                 $this->logger->error(
-                    '[TwitCasting 動画更新] 更新に失敗',
+                    '[TwitCasting動画更新] 更新に失敗',
                     [
                         'platformVideoId' => $platformVideoId,
                         'exception' => $e,
@@ -152,7 +152,7 @@ final class RefreshTwitCastingPlatformVideos
 
         foreach ($movies as $movie) {
             $this->logger->debug(
-                '[TwitCasting 動画更新] 処理',
+                '[TwitCasting動画更新] 処理',
                 [
                     'videoId' => $movie->getId(),
                     'platformUserId' => $movie->getUserId(),
@@ -167,7 +167,7 @@ final class RefreshTwitCastingPlatformVideos
             $userId = $movie->getUserId();
             if (!isset($registeredUserIds[$userId])) {
                 $this->logger->warning(
-                    '[TwitCasting 動画更新] 管理対象外のユーザーです',
+                    '[TwitCasting動画更新] 管理対象外のユーザーです',
                     [
                         'videoId' => $movie->getId(),
                         'userId' => $userId,
@@ -183,7 +183,7 @@ final class RefreshTwitCastingPlatformVideos
         $this->platformVideoUpdateTargetRepository->deleteAllByPlatformIdAndVideoIds(PlatformId::TwitCasting, $receivedIds);
 
         $this->logger->debug(
-            '[TwitCasting 動画更新] 一括完了',
+            '[TwitCasting動画更新] 一括完了',
             [
                 'savedCount' => count($platformVideos),
                 'completedUpdateTargetCount' => count($receivedIds),

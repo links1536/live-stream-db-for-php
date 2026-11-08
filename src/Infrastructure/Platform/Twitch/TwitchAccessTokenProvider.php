@@ -76,7 +76,7 @@ final class TwitchAccessTokenProvider
             );
         } catch (Throwable $e) {
             $this->logger->warning(
-                '[Twitch OAuth] アクセストークン取得に失敗',
+                '[Twitch OAuth] アクセストークンの取得に失敗',
                 ['errorMessage' => $e->getMessage()],
             );
 
@@ -88,7 +88,7 @@ final class TwitchAccessTokenProvider
 
         if ($statusCode < 200 || $statusCode >= 300) {
             $this->logger->warning(
-                '[Twitch OAuth] アクセストークン取得が失敗',
+                '[Twitch OAuth] アクセストークンの取得に失敗',
                 ['statusCode' => $statusCode],
             );
 

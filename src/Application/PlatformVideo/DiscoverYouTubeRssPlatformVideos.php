@@ -39,7 +39,7 @@ final class DiscoverYouTubeRssPlatformVideos
                 }
             } catch (Throwable $e) {
                 $successful = false;
-                $this->logger->error('[YouTube RSS 更新] チャンネルの取得・登録に失敗', [
+                $this->logger->error('[YouTube RSS更新] チャンネルの取得・登録に失敗', [
                     'channelId' => $channelId,
                     'exception' => $e,
                 ]);

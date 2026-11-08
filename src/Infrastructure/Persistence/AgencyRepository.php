@@ -28,7 +28,7 @@ final class AgencyRepository implements AgencyRepositoryInterface
             LIMIT 1'
         );
 
-        // :id に実際の値をバインドして実行
+        // :idに検索値をバインドして実行する。
         $stmt->execute([
             'id' => $id,
         ]);
@@ -68,7 +68,7 @@ final class AgencyRepository implements AgencyRepositoryInterface
             ORDER BY agencies.id'
         );
 
-        // :talentId に実際の値をバインドして実行
+        // :talentIdに検索値をバインドして実行する。
         $stmt->execute([
             'talentId' => $talentId,
         ]);
@@ -104,7 +104,7 @@ final class AgencyRepository implements AgencyRepositoryInterface
 
         $pdo = $this->connection->getConnection();
 
-        // SELECT DISTINCT で重複排除を行ったID一覧を返す
+        // SELECT DISTINCTでIDの重複を除いて返す。
         $stmt = $pdo->prepare(
             sprintf(
                 'SELECT DISTINCT

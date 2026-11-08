@@ -40,7 +40,7 @@ final class RefreshTwitCastingPlatformUsers
 
         if ($platformDisplayIds === []) {
             $this->logger->info(
-                '[TwitCasting ユーザー更新] 対象なし',
+                '[TwitCastingユーザー更新] 対象なし',
                 [
                     'displayIdCount' => 0,
                     'registeredUserCount' => count($platformUsers),
@@ -51,7 +51,7 @@ final class RefreshTwitCastingPlatformUsers
         }
 
         $this->logger->info(
-            '[TwitCasting ユーザー更新] 対象を取得',
+            '[TwitCastingユーザー更新] 対象を取得',
             [
                 'displayIdCount' => count($platformDisplayIds),
                 'registeredUserCount' => count($platformUsers),
@@ -71,7 +71,7 @@ final class RefreshTwitCastingPlatformUsers
             // platform_usersへ未登録の場合は表示IDからチャンネル情報を取得
             if ($platformUser === null) {
                 $this->logger->info(
-                    '[TwitCasting ユーザー更新] 作成対象',
+                    '[TwitCastingユーザー更新] 作成対象',
                     [
                         'talentId' => $platformDisplayId->getTalentId(),
                         'displayId' => $platformDisplayId->getDisplayId(),
@@ -79,7 +79,7 @@ final class RefreshTwitCastingPlatformUsers
                 );
             } else {
                 $this->logger->info(
-                    '[TwitCasting ユーザー更新] 更新対象',
+                    '[TwitCastingユーザー更新] 更新対象',
                     [
                         'talentId' => $platformDisplayId->getTalentId(),
                         'platformUserId' => $platformUser->getPlatformUserId(),
@@ -104,7 +104,7 @@ final class RefreshTwitCastingPlatformUsers
 
             if ($user === null) {
                 $this->logger->info(
-                    '[TwitCasting ユーザー更新] 表示IDから見つかりません',
+                    '[TwitCastingユーザー更新] 表示IDから見つかりません',
                     [
                         'talentId' => $platformDisplayId->getTalentId(),
                         'displayId' => $platformDisplayId->getDisplayId(),
@@ -125,7 +125,7 @@ final class RefreshTwitCastingPlatformUsers
             );
 
             $this->logger->info(
-                '[TwitCasting ユーザー更新] 作成',
+                '[TwitCastingユーザー更新] 作成',
                 [
                     'talentId' => $platformDisplayId->getTalentId(),
                     'displayId' => $platformDisplayId->getDisplayId(),
@@ -134,7 +134,7 @@ final class RefreshTwitCastingPlatformUsers
             );
         } catch (Throwable $e) {
             $this->logger->error(
-                '[TwitCasting ユーザー更新] 作成に失敗',
+                '[TwitCastingユーザー更新] 作成に失敗',
                 [
                     'displayId' => $platformDisplayId->getDisplayId(),
                     'exception' => $e,

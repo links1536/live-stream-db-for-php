@@ -26,7 +26,7 @@ final class UpdateYouTubePlatformVideosCommand
                 ? YouTubeVideoRefreshGroup::tryFrom(substr($argument, 8))
                 : null;
             if ($group === null) {
-                fwrite(STDERR, "更新グループは --group=frequent|normal|slow で指定してください。\n");
+                fwrite(STDERR, "更新グループには--group=frequent|normal|slowを指定してください。\n");
                 return 1;
             }
             $groups[$group->value] = $group;

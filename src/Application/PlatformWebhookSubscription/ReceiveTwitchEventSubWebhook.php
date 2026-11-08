@@ -51,7 +51,7 @@ final class ReceiveTwitchEventSubWebhook
     ): ResponseInterface {
 
         if ($rawBody === '') {
-            $this->logger->warning('[Twitch EventSub] ボディがありません');
+            $this->logger->warning('[Twitch EventSub] リクエスト本文が空です');
 
             return Response::text('', 400);
         }
@@ -82,9 +82,9 @@ final class ReceiveTwitchEventSubWebhook
         try {
             $receiveData = json_decode($rawBody, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            $this->logger->warning('[Twitch EventSub] JSON以外のレスポンスを受信');
+            $this->logger->warning('[Twitch EventSub] Webhookの本文をJSONとして解析できません');
 
-            throw new RuntimeException('Twitch EventSub の通知をJSONとして解析できませんでした', previous: $e);
+            throw new RuntimeException('Twitch EventSubの通知をJSONとして解析できませんでした', previous: $e);
         }
 
         // 購読検証
@@ -185,7 +185,7 @@ final class ReceiveTwitchEventSubWebhook
         $userId = $condition['broadcaster_user_id'] ?? null;
 
         $this->logger->warning(
-            '[Twitch EventSub] 購読が解除が通知されました',
+            '[Twitch EventSub] 購読の解除が通知されました',
             [
                 'userId' => $userId,
                 'eventType' => $eventType,

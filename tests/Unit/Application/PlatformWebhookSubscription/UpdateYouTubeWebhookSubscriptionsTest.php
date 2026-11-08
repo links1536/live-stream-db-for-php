@@ -23,7 +23,7 @@ final class UpdateYouTubeWebhookSubscriptionsTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())
             ->method('debug')
-            ->with('[Webhook 購読更新] 対象なし', self::callback(
+            ->with('[Webhook購読更新] 対象なし', self::callback(
                 static function (array $context): bool {
                     return $context['platform'] === 'youtube'
                         && $context['operation'] === 'webhook-subscription-update'

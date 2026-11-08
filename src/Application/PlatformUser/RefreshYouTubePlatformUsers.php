@@ -42,7 +42,7 @@ final class RefreshYouTubePlatformUsers
 
         if ($platformDisplayIds === []) {
             $this->logger->info(
-                '[YouTube ユーザー更新] 対象なし',
+                '[YouTubeユーザー更新] 対象なし',
                 [
                     'displayIdCount' => 0,
                     'registeredUserCount' => count($platformUsers),
@@ -53,7 +53,7 @@ final class RefreshYouTubePlatformUsers
         }
 
         $this->logger->info(
-            '[YouTube ユーザー更新] 対象を取得',
+            '[YouTubeユーザー更新] 対象を取得',
             [
                 'displayIdCount' => count($platformDisplayIds),
                 'registeredUserCount' => count($platformUsers),
@@ -75,7 +75,7 @@ final class RefreshYouTubePlatformUsers
             // platform_usersへ未登録の場合は表示IDからチャンネル情報を取得
             if ($platformUser === null) {
                 $this->logger->info(
-                    '[YouTube ユーザー更新] 作成対象',
+                    '[YouTubeユーザー更新] 作成対象',
                     [
                         'talentId' => $platformDisplayId->getTalentId(),
                         'displayId' => $platformDisplayId->getDisplayId(),
@@ -89,7 +89,7 @@ final class RefreshYouTubePlatformUsers
             }
 
             $this->logger->info(
-                '[YouTube ユーザー更新] 更新対象',
+                '[YouTubeユーザー更新] 更新対象',
                 [
                     'platformUserId' => $platformUser->getPlatformUserId(),
                     'displayId' => $platformUser->getDisplayId(),
@@ -121,7 +121,7 @@ final class RefreshYouTubePlatformUsers
 
             if ($channel === null) {
                 $this->logger->debug(
-                    '[YouTube ユーザー更新] 表示IDから見つかりません',
+                    '[YouTubeユーザー更新] 表示IDから見つかりません',
                     [
                         'talentId' => $platformDisplayId->getTalentId(),
                         'displayId' => $platformDisplayId->getDisplayId(),
@@ -142,7 +142,7 @@ final class RefreshYouTubePlatformUsers
             );
 
             $this->logger->info(
-                '[YouTube ユーザー更新] 作成',
+                '[YouTubeユーザー更新] 作成',
                 [
                     'talentId' => $platformDisplayId->getTalentId(),
                     'displayId' => $platformDisplayId->getDisplayId(),
@@ -151,7 +151,7 @@ final class RefreshYouTubePlatformUsers
             );
         } catch (Throwable $e) {
             $this->logger->error(
-                '[YouTube ユーザー更新] 作成に失敗',
+                '[YouTubeユーザー更新] 作成に失敗',
                 [
                     'displayId' => $platformDisplayId->getDisplayId(),
                     'exception' => $e,
@@ -179,7 +179,7 @@ final class RefreshYouTubePlatformUsers
             );
         } catch (Throwable $e) {
             $this->logger->error(
-                '[YouTube ユーザー更新] 一括更新に失敗',
+                '[YouTubeユーザー更新] 一括更新に失敗',
                 [
                     'requestCount' => count($platformUserIds),
                     'exception' => $e,
@@ -196,7 +196,7 @@ final class RefreshYouTubePlatformUsers
 
             if ($channel === null) {
                 $this->logger->info(
-                    '[YouTube ユーザー更新] API応答にありません',
+                    '[YouTubeユーザー更新] API応答にありません',
                     [
                         'platformUserId' => $platformUser->getPlatformUserId(),
                         'displayId' => $platformUser->getDisplayId(),
@@ -218,7 +218,7 @@ final class RefreshYouTubePlatformUsers
             );
 
             $this->logger->info(
-                '[YouTube ユーザー更新] 更新',
+                '[YouTubeユーザー更新] 更新',
                 [
                     'platformUserId' => $platformUser->getPlatformUserId(),
                     'displayId' => $platformUser->getDisplayId(),

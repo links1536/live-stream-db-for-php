@@ -32,7 +32,7 @@ final class YouTubeWebhookConfig
             throw new InvalidArgumentException('YouTube Webhook renew before seconds must be 0 or greater');
         }
 
-        // Verify Token と Secret はオプション
+        // Verify TokenとSecretは省略できる。
     }
 
     public function getHubUrl(): string

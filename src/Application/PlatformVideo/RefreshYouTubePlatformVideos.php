@@ -61,7 +61,7 @@ final class RefreshYouTubePlatformVideos
 
         if ($requestIds === []) {
             $this->logger->debug(
-                '[YouTube 動画更新] 対象なし',
+                '[YouTube動画更新] 対象なし',
                 [
                     'registeredVideoCount' => count($platformVideoIds),
                     'updateTargetCount' => count($updateTargetIds),
@@ -94,7 +94,7 @@ final class RefreshYouTubePlatformVideos
     private function updatePlatformVideos(array $registeredChannelIds, array $platformVideoIds): bool
     {
         $this->logger->debug(
-            '[YouTube 動画更新] 一括開始',
+            '[YouTube動画更新] 一括開始',
             [
                 'requestCount' => count($platformVideoIds),
             ],
@@ -104,7 +104,7 @@ final class RefreshYouTubePlatformVideos
             $videos = $this->youTubeDataApiClient->findVideosByIds($platformVideoIds);
         } catch (Throwable $e) {
             $this->logger->error(
-                '[YouTube 動画更新] 一括更新に失敗',
+                '[YouTube動画更新] 一括更新に失敗',
                 [
                     'requestCount' => count($platformVideoIds),
                     'exception' => $e,
@@ -122,7 +122,7 @@ final class RefreshYouTubePlatformVideos
 
             if ($video === null) {
                 $this->logger->debug(
-                    '[YouTube 動画更新] API応答にありません',
+                    '[YouTube動画更新] API応答にありません',
                     [
                         'videoId' => $platformVideoId,
                     ],
@@ -138,7 +138,7 @@ final class RefreshYouTubePlatformVideos
             $channelId = $video->getChannelId();
             if (!isset($registeredChannelIds[$channelId])) {
                 $this->logger->warning(
-                    '[YouTube 動画更新] 管理対象外のチャンネルです',
+                    '[YouTube動画更新] 管理対象外のチャンネルです',
                     [
                         'videoId' => $platformVideoId,
                         'channelId' => $channelId,
@@ -149,7 +149,7 @@ final class RefreshYouTubePlatformVideos
 
             if (!in_array($video->getPrivacyStatus(), ['public', 'private', 'unlisted'], true)) {
                 $this->logger->warning(
-                    '[YouTube 動画更新] 公開設定が未知です',
+                    '[YouTube動画更新] 公開設定が未知です',
                     [
                         'videoId' => $video->getId(),
                         'privacyStatus' => $video->getPrivacyStatus(),
@@ -158,7 +158,7 @@ final class RefreshYouTubePlatformVideos
             }
 
             $this->logger->debug(
-                '[YouTube 動画更新] 処理',
+                '[YouTube動画更新] 処理',
                 [
                     'videoId' => $video->getId(),
                     'platformUserId' => $video->getChannelId(),
@@ -176,7 +176,7 @@ final class RefreshYouTubePlatformVideos
         $this->platformVideoUpdateTargetRepository->deleteAllByPlatformIdAndVideoIds(PlatformId::YouTube, $receivedIds);
 
         $this->logger->debug(
-            '[YouTube 動画更新] 一括完了',
+            '[YouTube動画更新] 一括完了',
             [
                 'requestCount' => count($platformVideoIds),
                 'savedCount' => count($platformVideos),
