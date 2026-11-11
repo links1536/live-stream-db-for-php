@@ -41,7 +41,7 @@ final class RefreshYouTubePlatformUsers
         $platformUsers = $this->platformUserRepository->findAllByPlatformId(PlatformId::YouTube);
 
         if ($platformDisplayIds === []) {
-            $this->logger->debug(
+            $this->logger->info(
                 '[YouTube ユーザー更新] 対象なし',
                 [
                     'displayIdCount' => 0,
@@ -52,7 +52,7 @@ final class RefreshYouTubePlatformUsers
             return;
         }
 
-        $this->logger->debug(
+        $this->logger->info(
             '[YouTube ユーザー更新] 対象を取得',
             [
                 'displayIdCount' => count($platformDisplayIds),
@@ -74,7 +74,7 @@ final class RefreshYouTubePlatformUsers
 
             // platform_usersへ未登録の場合は表示IDからチャンネル情報を取得
             if ($platformUser === null) {
-                $this->logger->debug(
+                $this->logger->info(
                     '[YouTube ユーザー更新] 作成対象',
                     [
                         'talentId' => $platformDisplayId->getTalentId(),
@@ -88,7 +88,7 @@ final class RefreshYouTubePlatformUsers
                 continue;
             }
 
-            $this->logger->debug(
+            $this->logger->info(
                 '[YouTube ユーザー更新] 更新対象',
                 [
                     'platformUserId' => $platformUser->getPlatformUserId(),
@@ -141,7 +141,7 @@ final class RefreshYouTubePlatformUsers
                 ),
             );
 
-            $this->logger->debug(
+            $this->logger->info(
                 '[YouTube ユーザー更新] 作成',
                 [
                     'talentId' => $platformDisplayId->getTalentId(),
@@ -195,7 +195,7 @@ final class RefreshYouTubePlatformUsers
             ] ?? null;
 
             if ($channel === null) {
-                $this->logger->debug(
+                $this->logger->info(
                     '[YouTube ユーザー更新] API応答にありません',
                     [
                         'platformUserId' => $platformUser->getPlatformUserId(),
@@ -217,7 +217,7 @@ final class RefreshYouTubePlatformUsers
                 ),
             );
 
-            $this->logger->debug(
+            $this->logger->info(
                 '[YouTube ユーザー更新] 更新',
                 [
                     'platformUserId' => $platformUser->getPlatformUserId(),

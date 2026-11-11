@@ -6,6 +6,7 @@ namespace App\Console\Command;
 
 use App\Application\PlatformUser\RefreshYouTubePlatformUsers;
 use App\Application\PlatformUser\RefreshTwitCastingPlatformUsers;
+use App\Application\PlatformUser\RefreshTwitchPlatformUsers;
 use App\Infrastructure\Lock\JobLock;
 use App\Infrastructure\Lock\JobLockName;
 
@@ -15,6 +16,7 @@ final class UpdateAllPlatformUsersCommand
         private JobLock $jobLock,
         private RefreshYouTubePlatformUsers $refreshYouTubePlatformUsers,
         private RefreshTwitCastingPlatformUsers $refreshTwitCastingPlatformUsers,
+        private RefreshTwitchPlatformUsers $refreshTwtichPlatformUsers,
     ) {
     }
 
@@ -28,6 +30,7 @@ final class UpdateAllPlatformUsersCommand
             // アプリケーション層の更新処理を呼び出す
             $this->refreshYouTubePlatformUsers->execute();
             $this->refreshTwitCastingPlatformUsers->execute();
+            $this->refreshTwtichPlatformUsers->execute();
 
             return 0;
         } finally {

@@ -39,7 +39,7 @@ final class RefreshTwitCastingPlatformUsers
         $platformUsers = $this->platformUserRepository->findAllByPlatformId(PlatformId::TwitCasting);
 
         if ($platformDisplayIds === []) {
-            $this->logger->debug(
+            $this->logger->info(
                 '[TwitCasting ユーザー更新] 対象なし',
                 [
                     'displayIdCount' => 0,
@@ -50,7 +50,7 @@ final class RefreshTwitCastingPlatformUsers
             return;
         }
 
-        $this->logger->debug(
+        $this->logger->info(
             '[TwitCasting ユーザー更新] 対象を取得',
             [
                 'displayIdCount' => count($platformDisplayIds),
@@ -70,7 +70,7 @@ final class RefreshTwitCastingPlatformUsers
 
             // platform_usersへ未登録の場合は表示IDからチャンネル情報を取得
             if ($platformUser === null) {
-                $this->logger->debug(
+                $this->logger->info(
                     '[TwitCasting ユーザー更新] 作成対象',
                     [
                         'talentId' => $platformDisplayId->getTalentId(),
@@ -78,7 +78,7 @@ final class RefreshTwitCastingPlatformUsers
                     ],
                 );
             } else {
-                $this->logger->debug(
+                $this->logger->info(
                     '[TwitCasting ユーザー更新] 更新対象',
                     [
                         'talentId' => $platformDisplayId->getTalentId(),
@@ -103,7 +103,7 @@ final class RefreshTwitCastingPlatformUsers
             );
 
             if ($user === null) {
-                $this->logger->debug(
+                $this->logger->info(
                     '[TwitCasting ユーザー更新] 表示IDから見つかりません',
                     [
                         'talentId' => $platformDisplayId->getTalentId(),
@@ -124,7 +124,7 @@ final class RefreshTwitCastingPlatformUsers
                 ),
             );
 
-            $this->logger->debug(
+            $this->logger->info(
                 '[TwitCasting ユーザー更新] 作成',
                 [
                     'talentId' => $platformDisplayId->getTalentId(),

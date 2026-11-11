@@ -28,6 +28,13 @@ use App\Infrastructure\Platform\TwitCasting\TwitCastingApiRequestExecutor;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookClient;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookConfig;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookClientInterface;
+use App\Infrastructure\Platform\Twitch\TwitchHelixApiClient;
+use App\Infrastructure\Platform\Twitch\TwitchHelixApiClientInterface;
+use App\Infrastructure\Platform\Twitch\TwitchAccessTokenProvider;
+use App\Infrastructure\Platform\Twitch\TwitchApiRequestExecutor;
+use App\Infrastructure\Platform\Twitch\TwitchWebhookClient;
+use App\Infrastructure\Platform\Twitch\TwitchWebhookConfig;
+use App\Infrastructure\Platform\Twitch\TwitchWebhookClientInterface;
 //==========================================
 // DI用のリポジトリインポート
 
@@ -99,6 +106,17 @@ return [
     //==========================================
     // APIクライアントをDIするためのバインド処理
 
+    HttpClientInterface::class => autowire(
+        CurlHttpClient::class,
+    ),
+
+    JobLock::class => autowire(
+        JobLock::class,
+    ),
+
+    /**
+     * YouTube
+     */
     YouTubeDataApiClientInterface::class => factory(
         static function (
             HttpClientInterface $httpClient,
@@ -129,6 +147,9 @@ return [
         YouTubeWebSubClient::class,
     ),
 
+    /**
+     * TwitCasting
+     */
     TwitCastingApiRequestExecutor::class => factory(
         static function (
             HttpClientInterface $httpClient,
@@ -169,12 +190,48 @@ return [
         TwitCastingWebhookClient::class,
     ),
 
-    HttpClientInterface::class => autowire(
-        CurlHttpClient::class,
+    /**
+     * Twitch
+     */
+    TwitchApiRequestExecutor::class => factory(
+        static function (
+            HttpClientInterface $httpClient,
+            LoggerInterface $logger,
+        ) use ($getRequiredEnv): TwitchApiRequestExecutor {
+            return new TwitchApiRequestExecutor(
+                accessTokenProvider: new TwitchAccessTokenProvider(
+                    clientId: $getRequiredEnv('TWITCH_CLIENT_ID'),
+                    clientSecret: $getRequiredEnv('TWITCH_CLIENT_SECRET'),
+                    httpClient: $httpClient,
+                    logger: $logger,
+                ),
+                httpClient: $httpClient,
+                logger: $logger,
+            );
+        },
     ),
 
-    JobLock::class => autowire(
-        JobLock::class,
+    TwitchHelixApiClientInterface::class => factory(
+        static function (
+            TwitchApiRequestExecutor $requestExecutor,
+        ): TwitchHelixApiClient {
+            return new TwitchHelixApiClient(
+                requestExecutor: $requestExecutor,
+            );
+        },
+    ),
+
+    TwitchWebhookConfig::class => factory(
+        static function () use ($getRequiredEnv): TwitchWebhookConfig {
+            return new TwitchWebhookConfig(
+                callbackUrl: $getRequiredEnv('TWITCH_EVENTSUB_CALLBACK_URL'),
+                secret: $getRequiredEnv('TWITCH_EVENTSUB_SECRET'),
+            );
+        },
+    ),
+
+    TwitchWebhookClientInterface::class => autowire(
+        TwitchWebhookClient::class,
     ),
 
     //==========================================

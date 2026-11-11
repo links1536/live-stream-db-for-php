@@ -10,10 +10,11 @@ use App\Console\Command\ForceUpdateYouTubeWebhookSubscriptionCommand;
 
 use App\Console\Command\UpdateTwitCastingPlatformUsersCommand;
 use App\Console\Command\GetTwitCastingPlatformVideosCommand;
-
 use App\Console\Command\UpdateTwitCastingPlatformVideosCommand;
 use App\Console\Command\UpdateTwitCastingWebhookSubscriptionCommand;
 use App\Console\Command\ForceUpdateTwitCastingWebhookSubscriptionCommand;
+
+use App\Console\Command\UpdateTwitchPlatformUsersCommand;
 
 use App\Console\Command\UpdateAllPlatformUsersCommand;
 use App\Console\Command\UpdateAllPlatformVideosCommand;
@@ -97,6 +98,17 @@ switch ($commandName) {
     case 'twitcasting:webhook-subscriptions:force-update':
         $command = $container->get(
             ForceUpdateTwitCastingWebhookSubscriptionCommand::class,
+        );
+
+        exit($command->execute());
+
+
+    /**
+     * Twtich
+     */
+    case 'twitch:platform-users:update':
+        $command = $container->get(
+            UpdateTwitchPlatformUsersCommand::class,
         );
 
         exit($command->execute());
