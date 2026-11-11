@@ -7,10 +7,12 @@ namespace App\Application\PlatformVideo;
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
 use App\Domain\YouTube\YouTubeVideoRepositoryInterface;
+use App\Domain\YouTube\YouTubeVideoRefreshGroup;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Infrastructure\Platform\YouTube\YouTubeDataApiClientInterface;
 use App\Infrastructure\Logging\ContextLogger;
 use Psr\Log\LoggerInterface;
+use DateTimeImmutable;
 use Throwable;
 
 final class RefreshYouTubePlatformVideos
@@ -32,7 +34,8 @@ final class RefreshYouTubePlatformVideos
         ]);
     }
 
-    public function execute(): bool
+    /** @param list<YouTubeVideoRefreshGroup> $groups 空の場合は全件更新 */
+    public function execute(array $groups = []): bool
     {
         // 判定用にユーザーIDを取得
         $platformUserIds = $this->platformUserRepository->findPlatformUserIdsByPlatformId(PlatformId::YouTube);
@@ -42,7 +45,15 @@ final class RefreshYouTubePlatformVideos
         );
 
         // 既にDBへ登録されている動画情報を取得
-        $platformVideoIds = $this->youTubeVideoRepository->findIds();
+        $platformVideoIds = [];
+        if ($groups === []) {
+            $platformVideoIds = $this->youTubeVideoRepository->findIds();
+        } else {
+            $now = new DateTimeImmutable();
+            foreach ($groups as $group) {
+                array_push($platformVideoIds, ...$this->youTubeVideoRepository->findIdsForRefresh($group, $now));
+            }
+        }
         $updateTargetIds = $this->platformVideoUpdateTargetRepository->findIdsByPlatformId(PlatformId::YouTube);
 
         $requestIds = array_merge($platformVideoIds, $updateTargetIds);

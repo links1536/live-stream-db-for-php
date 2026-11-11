@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Persistence;
 
 use App\Domain\YouTube\YouTubeVideoRepositoryInterface;
+use App\Domain\YouTube\YouTubeVideoRefreshGroup;
 use App\Infrastructure\Database\Connection;
 use App\Infrastructure\Database\DatabaseDateTime;
 use App\Infrastructure\Platform\YouTube\YouTubeVideo;
@@ -22,6 +23,31 @@ final class YouTubeVideoRepository implements YouTubeVideoRepositoryInterface
         $statement = $this->connection->getConnection()->query(
             'SELECT video_id FROM youtube_videos',
         );
+
+        return $statement->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    public function findIdsForRefresh(YouTubeVideoRefreshGroup $group, DateTimeImmutable $now): array
+    {
+        $statement = $this->connection->getConnection()->prepare(
+            'SELECT video_id FROM youtube_videos
+            WHERE (CASE
+                WHEN is_live_streaming = 0 OR actual_end_at IS NOT NULL THEN :slow
+                WHEN actual_start_at IS NOT NULL OR scheduled_start_at IS NULL
+                    OR scheduled_start_at <= :near_start THEN :frequent
+                WHEN scheduled_start_at <= :day_start THEN :normal
+                ELSE :far_future
+            END) = :refresh_group',
+        );
+        $statement->execute([
+            'slow' => YouTubeVideoRefreshGroup::Slow->value,
+            'frequent' => YouTubeVideoRefreshGroup::Frequent->value,
+            'normal' => YouTubeVideoRefreshGroup::Normal->value,
+            'far_future' => YouTubeVideoRefreshGroup::Slow->value,
+            'near_start' => DatabaseDateTime::format($now->modify('+1 hour')),
+            'day_start' => DatabaseDateTime::format($now->modify('+24 hours')),
+            'refresh_group' => $group->value,
+        ]);
 
         return $statement->fetchAll(PDO::FETCH_COLUMN);
     }

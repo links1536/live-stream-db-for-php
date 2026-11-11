@@ -6,6 +6,7 @@ namespace Tests\Unit\Application\PlatformVideo;
 
 use App\Application\PlatformVideo\RefreshYouTubePlatformVideos;
 use App\Domain\YouTube\YouTubeVideoRepositoryInterface;
+use App\Domain\YouTube\YouTubeVideoRefreshGroup;
 use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
@@ -18,6 +19,56 @@ use Psr\Log\NullLogger;
 
 final class RefreshYouTubePlatformVideosTest extends TestCase
 {
+    public function testRefreshGroupsMergeWebhookTargetsAndDeduplicateIds(): void
+    {
+        $repository = $this->createMock(YouTubeVideoRepositoryInterface::class);
+        $repository->expects(self::never())->method('findIds');
+        $repository->expects(self::exactly(2))->method('findIdsForRefresh')
+            ->willReturnCallback(static function (YouTubeVideoRefreshGroup $group, DateTimeImmutable $now): array {
+                return match ($group) {
+                    \App\Domain\YouTube\YouTubeVideoRefreshGroup::Frequent => ['live'],
+                    \App\Domain\YouTube\YouTubeVideoRefreshGroup::Normal => ['scheduled'],
+                    default => [],
+                };
+            });
+        $targets = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
+        $targets->method('findIdsByPlatformId')->willReturn(['live', 'webhook']);
+        $api = $this->createMock(YouTubeDataApiClientInterface::class);
+        $api->expects(self::once())->method('findVideosByIds')
+            ->with(['live', 'scheduled', 'webhook'])->willReturn([]);
+
+        self::assertTrue((new RefreshYouTubePlatformVideos(
+            $this->createPlatformUserRepository([]),
+            $repository,
+            $targets,
+            $api,
+            new NullLogger(),
+        ))->execute([
+            \App\Domain\YouTube\YouTubeVideoRefreshGroup::Frequent,
+            \App\Domain\YouTube\YouTubeVideoRefreshGroup::Normal,
+        ]));
+    }
+
+    public function testNoGroupPreservesFullRefresh(): void
+    {
+        $repository = $this->createMock(YouTubeVideoRepositoryInterface::class);
+        $repository->expects(self::once())->method('findIds')->willReturn(['existing']);
+        $repository->expects(self::never())->method('findIdsForRefresh');
+        $targets = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
+        $targets->method('findIdsByPlatformId')->willReturn(['webhook']);
+        $api = $this->createMock(YouTubeDataApiClientInterface::class);
+        $api->expects(self::once())->method('findVideosByIds')
+            ->with(['existing', 'webhook'])->willReturn([]);
+
+        self::assertTrue((new RefreshYouTubePlatformVideos(
+            $this->createPlatformUserRepository([]),
+            $repository,
+            $targets,
+            $api,
+            new NullLogger(),
+        ))->execute());
+    }
+
     public function testResolvesUnknownPrivacyStatusAndLogsWarning(): void
     {
         // テストデータ

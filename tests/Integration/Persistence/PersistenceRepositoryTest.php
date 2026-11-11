@@ -381,6 +381,58 @@ final class PersistenceRepositoryTest extends TestCase
         }
     }
 
+    public function testYouTubeRefreshGroupsCoverBoundariesAndMoveWithTime(): void
+    {
+        $connection = $this->connection();
+        $pdo = $connection->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec('DELETE FROM youtube_videos');
+            $statement = $pdo->prepare(
+                'INSERT INTO youtube_videos
+                (video_id, channel_id, title, thumbnail_url, privacy_status,
+                    is_live_streaming, scheduled_start_at, actual_start_at, actual_end_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            );
+            foreach ([
+                ['ordinary', 0, null, null, null],
+                ['ended', 1, null, '2026-01-01 00:00:00', '2026-01-01 01:00:00'],
+                ['live', 1, '2026-01-03 00:00:00', '2026-01-01 00:00:00', null],
+                ['unknown', 1, null, null, null],
+                ['overdue', 1, '2025-12-31 00:00:00', null, null],
+                ['hour', 1, '2026-01-01 01:00:00', null, null],
+                ['after-hour', 1, '2026-01-01 01:00:01', null, null],
+                ['day', 1, '2026-01-02 00:00:00', null, null],
+                ['after-day', 1, '2026-01-02 00:00:01', null, null],
+            ] as [$id, $live, $scheduled, $started, $ended]) {
+                $statement->execute([$id, 'channel', '動画', '', 'public', $live, $scheduled, $started, $ended]);
+            }
+            $repository = new \App\Infrastructure\Persistence\YouTubeVideoRepository($connection);
+            $now = new DateTimeImmutable('2026-01-01T09:00:00+09:00');
+            self::assertEqualsCanonicalizing(
+                ['live', 'unknown', 'overdue', 'hour'],
+                $repository->findIdsForRefresh(\App\Domain\YouTube\YouTubeVideoRefreshGroup::Frequent, $now),
+            );
+            self::assertEqualsCanonicalizing(
+                ['after-hour', 'day'],
+                $repository->findIdsForRefresh(\App\Domain\YouTube\YouTubeVideoRefreshGroup::Normal, $now),
+            );
+            self::assertEqualsCanonicalizing(
+                ['ordinary', 'ended', 'after-day'],
+                $repository->findIdsForRefresh(\App\Domain\YouTube\YouTubeVideoRefreshGroup::Slow, $now),
+            );
+            self::assertEqualsCanonicalizing(
+                ['live', 'unknown', 'overdue', 'hour', 'after-hour'],
+                $repository->findIdsForRefresh(
+                    \App\Domain\YouTube\YouTubeVideoRefreshGroup::Frequent,
+                    $now->modify('+1 second'),
+                ),
+            );
+        } finally {
+            $pdo->rollBack();
+        }
+    }
+
     private function connection(): Connection
     {
         return new Connection(

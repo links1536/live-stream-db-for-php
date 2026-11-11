@@ -57,7 +57,7 @@ switch ($commandName) {
             UpdateYouTubePlatformVideosCommand::class,
         );
 
-        exit($command->execute());
+        exit($command->execute(array_slice($argv, 2)));
 
     case 'youtube:webhook-subscriptions:update':
         $command = $container->get(
