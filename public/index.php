@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\ApiKeyAuthentication;
 use App\Http\Cors\CorsPolicy;
 use App\Http\Response;
 use App\Http\Router;
@@ -31,7 +32,10 @@ try {
     $corsPolicy = CorsPolicy::fromCommaSeparatedOrigins(
         $corsAllowedOrigins === false ? '' : $corsAllowedOrigins,
     );
-    $preflightResponse = $corsPolicy->createPreflightResponse($request);
+    $apiKeyAuthentication = $container->get(ApiKeyAuthentication::class);
+    $preflightResponse = $apiKeyAuthentication->isAllowed($request)
+        ? $corsPolicy->createPreflightResponse($request)
+        : null;
 
     $response = $preflightResponse
         ?? $router->handle($request);
