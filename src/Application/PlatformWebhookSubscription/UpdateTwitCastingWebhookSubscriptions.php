@@ -31,10 +31,18 @@ final class UpdateTwitCastingWebhookSubscriptions
 
     public function execute(): void
     {
-        // TwitCasting Webhook は有効期限を持たないため、未登録のチャンネルだけを対象にする。
+        foreach ([TwitCastingWebhookType::LiveStart, TwitCastingWebhookType::LiveEnd] as $event) {
+            $this->updateEvent($event);
+        }
+    }
+
+    private function updateEvent(TwitCastingWebhookType $event): void
+    {
+        // TwitCasting Webhook は有効期限を持たないため、対象イベントが未登録のチャンネルだけを対象にする。
         $platformUserIds = $this->platformWebhookSubscriptionRepository->findPlatformUserIdsBySubscriptionRequired(
             PlatformId::TwitCasting,
             null,
+            $event->value,
         );
 
         if ($platformUserIds === []) {
@@ -42,6 +50,7 @@ final class UpdateTwitCastingWebhookSubscriptions
                 '[Webhook 購読更新] 対象なし',
                 [
                     'targetCount' => 0,
+                    'eventType' => $event->value,
                 ],
             );
 
@@ -52,6 +61,7 @@ final class UpdateTwitCastingWebhookSubscriptions
             '[Webhook 購読更新] 開始',
             [
                 'targetCount' => count($platformUserIds),
+                'eventType' => $event->value,
             ],
         );
 
@@ -61,37 +71,35 @@ final class UpdateTwitCastingWebhookSubscriptions
                 '[Webhook 購読更新] 対象',
                 [
                     'userId' => $platformUserId,
+                    'eventType' => $event->value,
                 ],
             );
 
             try {
                 $this->twitCastingWebhookClient->registerWebhook(
                     $platformUserId,
-                    [
-                        TwitCastingWebhookType::LiveStart,
-                        TwitCastingWebhookType::LiveEnd,
-                        // 現状では未実装なので登録しない
-                        //TwitCastingWebhookType::LiveScheduleCreate,
-                        //TwitCastingWebhookType::LiveScheduleUpdate,
-                        //TwitCastingWebhookType::LiveScheduleDelete,
-                    ],
+                    [$event],
                 );
                 $subscriptions[] = new PlatformWebhookSubscription(
                     PlatformId::TwitCasting,
                     $platformUserId,
                     null,
+                    $event->value,
                 );
             } catch (Throwable $e) {
                 $this->logger->error(
                     '[Webhook 購読更新] 失敗',
                     [
                         'userId' => $platformUserId,
+                        'eventType' => $event->value,
                         'exception' => $e,
                     ],
                 );
             }
         }
 
-        $this->platformWebhookSubscriptionRepository->saveAll($subscriptions);
+        if ($subscriptions !== []) {
+            $this->platformWebhookSubscriptionRepository->saveAll($subscriptions);
+        }
     }
 }

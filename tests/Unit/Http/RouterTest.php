@@ -14,6 +14,24 @@ use Psr\Http\Message\ServerRequestInterface;
 
 final class RouterTest extends TestCase
 {
+    public function testRemovedTalentsEndpointReturnsNotFound(): void
+    {
+        $configuredRoutes = require __DIR__ . '/../../../config/routes/routes.php';
+        $container = $this->createMock(ContainerInterface::class);
+        $container->expects(self::never())->method('get');
+        $router = new Router($container);
+        foreach ($configuredRoutes as $route) {
+            $router->add($route['method'], $route['path'], $route['handler']);
+        }
+
+        foreach (['/api/talents', '/api/talents/talent-1'] as $path) {
+            $request = new ServerRequest('GET', $path);
+            $response = $router->handle($request);
+
+            self::assertSame(404, $response->getStatusCode());
+        }
+    }
+
     public function testDispatchesRouteAndUrlDecodesPathParameter(): void
     {
         $controller = new class {

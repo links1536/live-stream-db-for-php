@@ -12,6 +12,7 @@ interface PlatformWebhookSubscriptionRepositoryInterface
     public function find(
         PlatformId $platformId,
         string $platformUserId,
+        string $eventType = '',
     ): ?PlatformWebhookSubscription;
 
     /**
@@ -27,7 +28,11 @@ interface PlatformWebhookSubscriptionRepositoryInterface
     /**
      * @return string[]
      */
-    public function findPlatformUserIdsBySubscriptionRequired(PlatformId $platformId, ?DateTimeImmutable $datetime): array;
+    public function findPlatformUserIdsBySubscriptionRequired(
+        PlatformId $platformId,
+        ?DateTimeImmutable $datetime,
+        string $eventType = '',
+    ): array;
 
     /**
      * @return PlatformWebhookSubscription[]
@@ -42,4 +47,9 @@ interface PlatformWebhookSubscriptionRepositoryInterface
     public function saveAll(array $subscriptions): void;
 
     public function delete(PlatformWebhookSubscription $subscription): void;
+
+    /**
+     * @param PlatformWebhookSubscription[] $subscriptions
+     */
+    public function replaceAllByPlatformId(PlatformId $platformId, array $subscriptions): void;
 }

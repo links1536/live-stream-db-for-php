@@ -6,16 +6,28 @@ namespace Tests\Integration\Persistence;
 
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformUser\PlatformUser;
-use App\Domain\PlatformVideo\PlatformVideo;
-use App\Domain\PlatformVideo\PlatformVideoStatus;
-use App\Domain\PlatformVideo\PrivacyStatus;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTarget;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Infrastructure\Database\Connection;
 use App\Infrastructure\Persistence\PlatformUserRepository;
-use App\Infrastructure\Persistence\PlatformVideoRepository;
 use App\Infrastructure\Persistence\PlatformVideoUpdateTargetRepository;
 use App\Infrastructure\Persistence\PlatformWebhookSubscriptionRepository;
+use App\Infrastructure\Persistence\TwitchStreamRepository;
+use App\Infrastructure\Platform\Twitch\TwitchStream;
+use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
+use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
+use App\Infrastructure\Platform\Twitch\TwitchWebhookClientInterface;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookClientInterface;
+use App\Application\PlatformWebhookSubscription\SyncTwitchWebhookSubscriptions;
+use App\Application\PlatformWebhookSubscription\SyncTwitCastingWebhookSubscriptions;
+use App\Infrastructure\Lock\JobLock;
+use App\Infrastructure\Lock\JobLockName;
+use App\Console\Command\SyncAllPlatformWebhookSubscriptionCommand;
+use App\Console\Command\SyncTwitchWebhookSubscriptionCommand;
+use App\Console\Command\SyncTwitCastingWebhookSubscriptionCommand;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\NullLogger;
+use RuntimeException;
 use DateTimeImmutable;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -109,49 +121,6 @@ final class PersistenceRepositoryTest extends TestCase
         self::assertSame([], $repository->findIdsByPlatformId(PlatformId::YouTube));
     }
 
-    public function testPlatformVideoRepositorySavesFindsAndDeletesExpiredVideos(): void
-    {
-        $this->pdo->exec("INSERT INTO talents (id, name) VALUES ('talent-1', 'タレント')");
-        (new PlatformUserRepository($this->connection()))->save(new PlatformUser(
-            PlatformId::YouTube,
-            'channel-1',
-            'talent-1',
-            '@channel',
-            'チャンネル',
-            'https://example.com/icon.png',
-        ));
-        $repository = new PlatformVideoRepository($this->connection());
-        $repository->saveAll([
-            $this->video('video-old', PlatformVideoStatus::Video, '2026-01-01T00:00:00Z'),
-            $this->video('video-live-ended', PlatformVideoStatus::LiveEnded, '2026-01-03T00:00:00Z', '2026-01-01T00:00:00Z'),
-            $this->video('video-current', PlatformVideoStatus::Upcoming, '2026-01-03T00:00:00Z', null, true),
-        ]);
-
-        $found = $repository->find(PlatformId::YouTube, 'video-current');
-        self::assertNotNull($found);
-        self::assertSame(PlatformVideoStatus::Upcoming, $found->getStatus());
-        self::assertSame(PrivacyStatus::Public, $found->getPrivacyStatus());
-        self::assertTrue($found->getIsRequirePassPhrase());
-
-        $notPassphraseProtected = $repository->find(PlatformId::YouTube, 'video-old');
-        self::assertNotNull($notPassphraseProtected);
-        self::assertFalse($notPassphraseProtected->getIsRequirePassPhrase());
-
-        self::assertEqualsCanonicalizing(
-            ['video-old', 'video-live-ended', 'video-current'],
-            $repository->findIdsByPlatformId(PlatformId::YouTube),
-        );
-
-        self::assertSame(2, $repository->deleteExpired(
-            new DateTimeImmutable('2026-01-02T00:00:00Z'),
-            new DateTimeImmutable('2026-01-02T00:00:00Z'),
-        ));
-        self::assertCount(1, $repository->findAllByPlatformUserId(PlatformId::YouTube, 'channel-1'));
-
-        $repository->delete($found);
-        self::assertNull($repository->find(PlatformId::YouTube, 'video-current'));
-    }
-
     public function testPlatformWebhookSubscriptionRepositoryFindsMissingAndExpiredSubscriptions(): void
     {
         $this->pdo->exec("INSERT INTO talents (id, name) VALUES ('talent-1', 'タレント')");
@@ -192,6 +161,226 @@ final class PersistenceRepositoryTest extends TestCase
         self::assertSame('2026-01-03 00:00:00', $subscription->getExpiresAt()?->format('Y-m-d H:i:s'));
     }
 
+    public function testMigrationSplitsExistingSubscriptionsAndPreservesYouTubeLease(): void
+    {
+        $this->pdo->exec(
+            "CREATE TEMPORARY TABLE platform_webhook_subscriptions (
+                platform_id INT UNSIGNED NOT NULL,
+                platform_user_id VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                lease_expires_at DATETIME NULL,
+                PRIMARY KEY (platform_id, platform_user_id)
+            ) ENGINE=InnoDB"
+        );
+        try {
+            $this->pdo->exec(
+                "INSERT INTO platform_webhook_subscriptions VALUES
+                    (1, 'same-user', '2026-10-10 12:00:00'),
+                    (2, 'same-user', NULL),
+                    (3, 'same-user', NULL)"
+            );
+            $sql = file_get_contents(__DIR__ . '/../../../database/migrations/08_manage_webhook_subscriptions_by_event.sql');
+            self::assertIsString($sql);
+            $this->pdo->exec($sql);
+            $rows = $this->pdo->query(
+                'SELECT platform_id, event_type, lease_expires_at
+                FROM platform_webhook_subscriptions
+                ORDER BY platform_id, event_type'
+            )->fetchAll(PDO::FETCH_ASSOC);
+            self::assertSame(['', 'liveend', 'livestart', 'stream.offline', 'stream.online'], array_column($rows, 'event_type'));
+            self::assertSame('2026-10-10 12:00:00', $rows[0]['lease_expires_at']);
+            foreach (array_slice($rows, 1) as $row) {
+                self::assertNull($row['lease_expires_at']);
+            }
+        } finally {
+            $this->pdo->exec('DROP TEMPORARY TABLE platform_webhook_subscriptions');
+        }
+    }
+
+    public function testSubscriptionsAreSavedSelectedAndDeletedByEvent(): void
+    {
+        $this->pdo->exec("INSERT INTO talents (id, name) VALUES ('talent-1', 'タレント')");
+        $userRepository = new PlatformUserRepository($this->connection());
+        foreach ([PlatformId::Twitch, PlatformId::TwitCasting] as $platformId) {
+            $userRepository->save(new PlatformUser($platformId, 'user-1', 'talent-1', '@user', 'user', null));
+        }
+        $repository = new PlatformWebhookSubscriptionRepository($this->connection());
+        $online = new PlatformWebhookSubscription(PlatformId::Twitch, 'user-1', null, 'stream.online');
+        $offline = new PlatformWebhookSubscription(PlatformId::Twitch, 'user-1', null, 'stream.offline');
+        $repository->save($online);
+        self::assertSame([], $repository->findPlatformUserIdsBySubscriptionRequired(PlatformId::Twitch, null, 'stream.online'));
+        self::assertSame(['user-1'], $repository->findPlatformUserIdsBySubscriptionRequired(PlatformId::Twitch, null, 'stream.offline'));
+        $repository->saveAll([
+            $offline,
+            new PlatformWebhookSubscription(PlatformId::TwitCasting, 'user-1', null, 'livestart'),
+            new PlatformWebhookSubscription(PlatformId::TwitCasting, 'user-1', null, 'liveend'),
+        ]);
+        $repository->save($online);
+        self::assertCount(4, $repository->findAll());
+        self::assertCount(2, $repository->findAllByPlatformId(PlatformId::Twitch));
+        self::assertSame('liveend', $repository->find(PlatformId::TwitCasting, 'user-1', 'liveend')?->getEventType());
+        $repository->delete($offline);
+        self::assertNull($repository->find(PlatformId::Twitch, 'user-1', 'stream.offline'));
+        self::assertNotNull($repository->find(PlatformId::Twitch, 'user-1', 'stream.online'));
+        self::assertSame(['user-1'], $repository->findPlatformUserIdsBySubscriptionRequired(PlatformId::Twitch, null, 'stream.offline'));
+        $repository->saveAll([]);
+        self::assertCount(3, $repository->findAll());
+
+        // 未知のイベント名も構造変更なしで保存でき、他プラットフォームや大文字小文字と混同しない。
+        $future = new PlatformWebhookSubscription(PlatformId::Twitch, 'user-1', null, 'future.event');
+        $repository->saveAll([
+            $future,
+            new PlatformWebhookSubscription(PlatformId::Twitch, 'user-1', null, 'Future.Event'),
+            new PlatformWebhookSubscription(PlatformId::TwitCasting, 'user-1', null, 'future.event'),
+        ]);
+        $repository->delete($future);
+        self::assertNull($repository->find(PlatformId::Twitch, 'user-1', 'future.event'));
+        self::assertNotNull($repository->find(PlatformId::Twitch, 'user-1', 'Future.Event'));
+        self::assertNotNull($repository->find(PlatformId::TwitCasting, 'user-1', 'future.event'));
+    }
+
+    public function testSubscriptionSnapshotIsPlatformScopedAndAtomic(): void
+    {
+        $this->pdo->exec("INSERT INTO talents (id, name) VALUES ('talent-1', 'タレント')");
+        $users = new PlatformUserRepository($this->connection());
+        foreach (PlatformId::cases() as $platform) {
+            $users->save(new PlatformUser($platform, 'user-1', 'talent-1', '@user', 'user', null));
+        }
+        $repository = new PlatformWebhookSubscriptionRepository($this->connection());
+        $youtube = new PlatformWebhookSubscription(PlatformId::YouTube, 'user-1', new DateTimeImmutable('2026-10-10'));
+        $twitCasting = new PlatformWebhookSubscription(PlatformId::TwitCasting, 'user-1', null, 'livestart');
+        $old = new PlatformWebhookSubscription(PlatformId::Twitch, 'user-1', null, 'stream.offline');
+        $current = new PlatformWebhookSubscription(PlatformId::Twitch, 'user-1', null, 'stream.online');
+        $repository->saveAll([$youtube, $twitCasting, $old]);
+        $repository->replaceAllByPlatformId(PlatformId::Twitch, [$current]);
+        self::assertNull($repository->find(PlatformId::Twitch, 'user-1', 'stream.offline'));
+        self::assertNotNull($repository->find(PlatformId::Twitch, 'user-1', 'stream.online'));
+        self::assertNotNull($repository->find(PlatformId::TwitCasting, 'user-1', 'livestart'));
+        self::assertSame('2026-10-10', $repository->find(PlatformId::YouTube, 'user-1')?->getExpiresAt()?->format('Y-m-d'));
+        try {
+            $repository->replaceAllByPlatformId(PlatformId::Twitch, [
+                new PlatformWebhookSubscription(PlatformId::Twitch, 'missing-user', null, 'stream.online'),
+            ]);
+            self::fail('Missing user must violate the foreign key');
+        } catch (\PDOException) {
+            self::assertNotNull($repository->find(PlatformId::Twitch, 'user-1', 'stream.online'));
+        }
+        try {
+            $repository->replaceAllByPlatformId(PlatformId::Twitch, [$twitCasting]);
+            self::fail('Mixed platforms must be rejected');
+        } catch (\InvalidArgumentException) {
+            self::assertNotNull($repository->find(PlatformId::Twitch, 'user-1', 'stream.online'));
+        }
+        $repository->replaceAllByPlatformId(PlatformId::Twitch, []);
+        self::assertSame([], $repository->findAllByPlatformId(PlatformId::Twitch));
+        self::assertCount(2, $repository->findAll());
+    }
+
+    public static function syncCommandScenarios(): array
+    {
+        return [
+            'all' => ['all', false, false],
+            'Twitch' => ['twitch', false, false],
+            'TwitCasting' => ['twitcasting', false, false],
+            'all failure' => ['all', true, false],
+            'Twitch failure' => ['twitch', true, false],
+            'TwitCasting failure' => ['twitcasting', true, false],
+            'all locked' => ['all', false, true],
+        ];
+    }
+
+    #[DataProvider('syncCommandScenarios')]
+    public function testSyncCommandsRespectTargetsAndReleaseLocks(string $target, bool $failure, bool $locked): void
+    {
+        $logger = new NullLogger();
+        $users = $this->createMock(PlatformUserRepositoryInterface::class);
+        $users->method('findPlatformUserIdsByPlatformId')->willReturn([]);
+        $repository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
+        $replacementCount = $locked || ($failure && $target !== 'all')
+            ? 0
+            : ($target === 'all' && !$failure ? 2 : 1);
+        $repository->expects(self::exactly($replacementCount))
+            ->method('replaceAllByPlatformId');
+        $twitchClient = $this->createMock(TwitchWebhookClientInterface::class);
+        $twitCastingClient = $this->createMock(TwitCastingWebhookClientInterface::class);
+        $twitchFetch = $twitchClient->expects(!$locked && $target !== 'twitcasting' ? self::once() : self::never())
+            ->method('findAllSubscriptions');
+        $twitCastingFetch = $twitCastingClient->expects(!$locked && $target !== 'twitch' ? self::once() : self::never())
+            ->method('findAllSubscriptions');
+        $twitchFetch->willReturn([]);
+        $twitCastingFetch->willReturn([]);
+        if ($failure) {
+            ($target === 'twitch' ? $twitchFetch : $twitCastingFetch)->willThrowException(new RuntimeException('fetch failed'));
+        }
+        $twitchSync = new SyncTwitchWebhookSubscriptions($users, $repository, $twitchClient, $logger);
+        $twitCastingSync = new SyncTwitCastingWebhookSubscriptions($users, $repository, $twitCastingClient, $logger);
+        $jobLock = new JobLock($this->connection(), $logger);
+        $command = match ($target) {
+            'all' => new SyncAllPlatformWebhookSubscriptionCommand($jobLock, $twitchSync, $twitCastingSync),
+            'twitch' => new SyncTwitchWebhookSubscriptionCommand($jobLock, $twitchSync),
+            'twitcasting' => new SyncTwitCastingWebhookSubscriptionCommand($jobLock, $twitCastingSync),
+        };
+        $otherLock = new JobLock($this->connection(), $logger);
+        if ($locked) {
+            self::assertTrue($otherLock->acquire(JobLockName::UpdateWebhooks));
+        }
+        try {
+            if ($failure) {
+                try {
+                    $command->execute();
+                    self::fail('Fetch failure must propagate');
+                } catch (RuntimeException $exception) {
+                    self::assertSame('fetch failed', $exception->getMessage());
+                }
+            } else {
+                self::assertSame(0, $command->execute());
+            }
+            if (!$locked) {
+                self::assertTrue($otherLock->acquire(JobLockName::UpdateWebhooks));
+            }
+        } finally {
+            $otherLock->release();
+        }
+    }
+
+    public function testTwitchStreamRepositoryBulkUpsertsAndPreservesEndTime(): void
+    {
+        // 実際の移行SQLと同じ構造の一時テーブルで検証する。
+        $migration = file_get_contents(__DIR__ . '/../../../database/migrations/07_split_platform_videos.sql');
+        self::assertIsString($migration);
+        $start = strpos($migration, 'CREATE TABLE twitch_streams (');
+        self::assertNotFalse($start);
+        $end = strpos($migration, ';', $start);
+        self::assertNotFalse($end);
+        $schema = substr($migration, $start, $end - $start + 1);
+        $schema = str_replace('CREATE TABLE', 'CREATE TEMPORARY TABLE', $schema);
+        $connection = $this->connection();
+        $pdo = $connection->getConnection();
+        $pdo->exec($schema);
+        try {
+            $repository = new TwitchStreamRepository($connection);
+            $first = new TwitchStream('stream-1', 'user-1', '配信1', 'https://example.com/1.jpg', new DateTimeImmutable('2026-10-04T00:00:00Z'));
+            $second = new TwitchStream('stream-2', 'user-2', '配信2', 'https://example.com/2.jpg', new DateTimeImmutable('2026-10-04T01:00:00Z'));
+            $repository->saveAll([$first, $second]);
+            self::assertSame('配信1', $repository->find('stream-1')?->getTitle());
+            self::assertSame('配信2', $repository->find('stream-2')?->getTitle());
+            $repository->end('stream-1', new DateTimeImmutable('2026-10-04T02:00:00Z'));
+            $updated = new TwitchStream('stream-1', 'user-1', '更新後', 'https://example.com/updated.jpg', $first->getStartedAt());
+            $repository->saveAll([$updated, $second]);
+            self::assertSame('更新後', $repository->find('stream-1')?->getTitle());
+            self::assertSame('https://example.com/updated.jpg', $repository->find('stream-1')?->getThumbnailUrl());
+            $stmt = $pdo->query("SELECT ended_at FROM twitch_streams WHERE stream_id = 'stream-1'");
+            self::assertSame('2026-10-04 02:00:00', $stmt->fetchColumn());
+            $repository->saveAll([$updated, $second], new DateTimeImmutable('2026-10-04T03:00:00Z'));
+            $stmt = $pdo->query('SELECT ended_at FROM twitch_streams ORDER BY stream_id');
+            self::assertSame(['2026-10-04 03:00:00', '2026-10-04 03:00:00'], $stmt->fetchAll(PDO::FETCH_COLUMN));
+            $repository->saveAll([]);
+            $stmt = $pdo->query('SELECT COUNT(*) FROM twitch_streams');
+            self::assertSame(2, (int)$stmt->fetchColumn());
+        } finally {
+            $pdo->exec('DROP TEMPORARY TABLE twitch_streams');
+        }
+    }
+
     private function connection(): Connection
     {
         return new Connection(
@@ -203,29 +392,6 @@ final class PersistenceRepositoryTest extends TestCase
             ),
             $this->testEnvironment('DB_USER'),
             $this->testEnvironment('DB_PASSWORD'),
-        );
-    }
-
-    private function video(
-        string $videoId,
-        PlatformVideoStatus $status,
-        string $publishedAt,
-        ?string $actualEndAt = null,
-        bool $isRequirePassPhrase = false,
-    ): PlatformVideo {
-        return new PlatformVideo(
-            PlatformId::YouTube,
-            $videoId,
-            'channel-1',
-            $videoId,
-            'https://example.com/thumbnail.jpg',
-            $status,
-            PrivacyStatus::Public,
-            $isRequirePassPhrase,
-            new DateTimeImmutable($publishedAt),
-            null,
-            null,
-            $actualEndAt === null ? null : new DateTimeImmutable($actualEndAt),
         );
     }
 

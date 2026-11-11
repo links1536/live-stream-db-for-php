@@ -44,8 +44,14 @@ use App\Domain\Agency\AgencyRepositoryInterface;
 use App\Infrastructure\Persistence\AgencyRepository;
 use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
 use App\Infrastructure\Persistence\PlatformUserRepository;
-use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
-use App\Infrastructure\Persistence\PlatformVideoRepository;
+use App\Domain\YouTube\YouTubeVideoRepositoryInterface;
+use App\Infrastructure\Persistence\YouTubeVideoRepository;
+use App\Domain\TwitCasting\TwitCastingMovieRepositoryInterface;
+use App\Infrastructure\Persistence\TwitCastingMovieRepository;
+use App\Domain\Twitch\TwitchStreamRepositoryInterface;
+use App\Infrastructure\Persistence\TwitchStreamRepository;
+use App\Domain\Twitch\TwitchVideoRepositoryInterface;
+use App\Infrastructure\Persistence\TwitchVideoRepository;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
 use App\Infrastructure\Persistence\PlatformWebhookSubscriptionRepository;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
@@ -249,8 +255,20 @@ return [
         PlatformUserRepository::class,
     ),
 
-    PlatformVideoRepositoryInterface::class => autowire(
-        PlatformVideoRepository::class,
+    YouTubeVideoRepositoryInterface::class => autowire(
+        YouTubeVideoRepository::class,
+    ),
+
+    TwitCastingMovieRepositoryInterface::class => autowire(
+        TwitCastingMovieRepository::class,
+    ),
+
+    TwitchStreamRepositoryInterface::class => autowire(
+        TwitchStreamRepository::class,
+    ),
+
+    TwitchVideoRepositoryInterface::class => autowire(
+        TwitchVideoRepository::class,
     ),
 
     PlatformWebhookSubscriptionRepositoryInterface::class => autowire(

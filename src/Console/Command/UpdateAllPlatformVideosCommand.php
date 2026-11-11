@@ -6,6 +6,7 @@ namespace App\Console\Command;
 
 use App\Application\PlatformVideo\RefreshYouTubePlatformVideos;
 use App\Application\PlatformVideo\RefreshTwitCastingPlatformVideos;
+use App\Application\PlatformVideo\RefreshTwitchVideos;
 use App\Infrastructure\Lock\JobLock;
 use App\Infrastructure\Lock\JobLockName;
 
@@ -15,6 +16,7 @@ final class UpdateAllPlatformVideosCommand
         private JobLock $jobLock,
         private RefreshYouTubePlatformVideos $refreshYouTubePlatformVideos,
         private RefreshTwitCastingPlatformVideos $refreshTwitCastingPlatformVideos,
+        private RefreshTwitchVideos $refreshTwitchVideos,
     ) {
     }
 
@@ -28,6 +30,7 @@ final class UpdateAllPlatformVideosCommand
             // アプリケーション層の更新処理を呼び出す
             $this->refreshYouTubePlatformVideos->execute();
             $this->refreshTwitCastingPlatformVideos->executeUpdate();
+            $this->refreshTwitchVideos->execute();
 
             return 0;
         } finally {

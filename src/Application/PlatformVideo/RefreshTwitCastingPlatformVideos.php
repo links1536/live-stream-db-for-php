@@ -6,10 +6,7 @@ namespace App\Application\PlatformVideo;
 
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
-use App\Domain\PlatformVideo\PlatformVideo;
-use App\Domain\PlatformVideo\PlatformVideoStatus;
-use App\Domain\PlatformVideo\PrivacyStatus;
-use App\Domain\PlatformVideo\PlatformVideoRepositoryInterface;
+use App\Domain\TwitCasting\TwitCastingMovieRepositoryInterface;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingMovie;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingApiClientInterface;
@@ -23,7 +20,7 @@ final class RefreshTwitCastingPlatformVideos
 
     public function __construct(
         private PlatformUserRepositoryInterface $platformUserRepository,
-        private PlatformVideoRepositoryInterface $platformVideoRepository,
+        private TwitCastingMovieRepositoryInterface $twitCastingMovieRepository,
         private PlatformVideoUpdateTargetRepositoryInterface $platformVideoUpdateTargetRepository,
         private TwitCastingApiClientInterface $twitCastingApiClient,
         LoggerInterface $logger,
@@ -69,7 +66,7 @@ final class RefreshTwitCastingPlatformVideos
         );
 
         // 既にDBへ登録されている動画情報を取得
-        $platformVideoIds = $this->platformVideoRepository->findIdsByPlatformId(PlatformId::TwitCasting);
+        $platformVideoIds = $this->twitCastingMovieRepository->findIds();
         $updateTargetIds = $this->platformVideoUpdateTargetRepository->findIdsByPlatformId(PlatformId::TwitCasting);
 
         $requestIds = array_merge($platformVideoIds, $updateTargetIds);
@@ -130,13 +127,13 @@ final class RefreshTwitCastingPlatformVideos
             try {
                 $movies[] = $this->twitCastingApiClient->findVideoById($platformVideoId);
             } catch (Throwable $e) {
-                    $this->logger->error(
-                        '[TwitCasting 動画更新] 更新に失敗',
-                        [
-                            'platformVideoId' => $platformVideoId,
-                            'exception' => $e,
-                        ],
-                    );
+                $this->logger->error(
+                    '[TwitCasting 動画更新] 更新に失敗',
+                    [
+                        'platformVideoId' => $platformVideoId,
+                        'exception' => $e,
+                    ],
+                );
                 continue;
             }
         }
@@ -154,15 +151,12 @@ final class RefreshTwitCastingPlatformVideos
         $receivedIds = [];
 
         foreach ($movies as $movie) {
-            $platformVideo = PlatformVideoMapper::fromTwitCasting($movie);
-
             $this->logger->debug(
                 '[TwitCasting 動画更新] 処理',
                 [
-                    'videoId' => $platformVideo->getVideoId(),
-                    'platformUserId' => $platformVideo->getPlatformUserId(),
-                    'status' => $platformVideo->getStatus()->name,
-                    'privacyStatus' => $platformVideo->getPrivacyStatus()->name,
+                    'videoId' => $movie->getId(),
+                    'platformUserId' => $movie->getUserId(),
+                    'isLive' => $movie->getIsLive(),
                 ],
             );
 
@@ -170,7 +164,7 @@ final class RefreshTwitCastingPlatformVideos
             $receivedIds[] = $movie->getId();
 
             // 管理対象チェック
-            $userId = $platformVideo->getPlatformUserId();
+            $userId = $movie->getUserId();
             if (!isset($registeredUserIds[$userId])) {
                 $this->logger->warning(
                     '[TwitCasting 動画更新] 管理対象外のユーザーです',
@@ -182,10 +176,10 @@ final class RefreshTwitCastingPlatformVideos
                 continue;
             }
 
-            $platformVideos[] = $platformVideo;
+            $platformVideos[] = $movie;
         }
 
-        $this->platformVideoRepository->saveAll($platformVideos);
+        $this->twitCastingMovieRepository->saveAll($platformVideos);
         $this->platformVideoUpdateTargetRepository->deleteAllByPlatformIdAndVideoIds(PlatformId::TwitCasting, $receivedIds);
 
         $this->logger->debug(

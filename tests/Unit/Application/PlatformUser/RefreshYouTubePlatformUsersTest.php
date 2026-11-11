@@ -31,7 +31,7 @@ final class RefreshYouTubePlatformUsersTest extends TestCase
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())
-            ->method('debug')
+            ->method('info')
             ->with('[YouTube ユーザー更新] 対象なし', [
                 'platform' => 'youtube',
                 'operation' => 'platform-user-refresh',

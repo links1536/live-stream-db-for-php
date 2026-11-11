@@ -31,10 +31,18 @@ final class UpdateTwitchWebhookSubscriptions
 
     public function execute(): void
     {
-        // Twitch Webhook は有効期限を持たないため、未登録のチャンネルだけを対象にする。
+        foreach ([TwitchWebhookType::LiveStart, TwitchWebhookType::LiveEnd] as $event) {
+            $this->updateEvent($event);
+        }
+    }
+
+    private function updateEvent(TwitchWebhookType $event): void
+    {
+        // Twitch Webhook は有効期限を持たないため、対象イベントが未登録のチャンネルだけを対象にする。
         $platformUserIds = $this->platformWebhookSubscriptionRepository->findPlatformUserIdsBySubscriptionRequired(
             PlatformId::Twitch,
             null,
+            $event->value,
         );
 
         if ($platformUserIds === []) {
@@ -42,6 +50,7 @@ final class UpdateTwitchWebhookSubscriptions
                 '[Webhook 購読更新] 対象なし',
                 [
                     'targetCount' => 0,
+                    'eventType' => $event->value,
                 ],
             );
 
@@ -52,6 +61,7 @@ final class UpdateTwitchWebhookSubscriptions
             '[Webhook 購読更新] 開始',
             [
                 'targetCount' => count($platformUserIds),
+                'eventType' => $event->value,
             ],
         );
 
@@ -61,33 +71,35 @@ final class UpdateTwitchWebhookSubscriptions
                 '[Webhook 購読更新] 対象',
                 [
                     'userId' => $platformUserId,
+                    'eventType' => $event->value,
                 ],
             );
 
             try {
                 $this->twitchWebhookClient->registerWebhook(
                     $platformUserId,
-                    [
-                        TwitchWebhookType::LiveStart,
-                        TwitchWebhookType::LiveEnd,
-                    ],
+                    [$event],
                 );
                 $subscriptions[] = new PlatformWebhookSubscription(
                     PlatformId::Twitch,
                     $platformUserId,
                     null,
+                    $event->value,
                 );
             } catch (Throwable $e) {
                 $this->logger->error(
                     '[Webhook 購読更新] 失敗',
                     [
                         'userId' => $platformUserId,
+                        'eventType' => $event->value,
                         'exception' => $e,
                     ],
                 );
             }
         }
 
-        $this->platformWebhookSubscriptionRepository->saveAll($subscriptions);
+        if ($subscriptions !== []) {
+            $this->platformWebhookSubscriptionRepository->saveAll($subscriptions);
+        }
     }
 }
