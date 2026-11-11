@@ -150,6 +150,10 @@ return [
         },
     ),
 
+    \App\Infrastructure\Platform\YouTube\YouTubeRssClientInterface::class => autowire(
+        \App\Infrastructure\Platform\YouTube\YouTubeRssClient::class,
+    ),
+
     YouTubeWebSubClientInterface::class => autowire(
         YouTubeWebSubClient::class,
     ),
