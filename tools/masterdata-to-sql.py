@@ -91,7 +91,7 @@ def create_upsert(
 	)
 
 	update_sql = ",\n".join(
-		f"\t`{column}` = new.`{column}`"
+		f"\t`{column}` = VALUES(`{column}`)"
 		for column in update_columns
 	)
 
@@ -100,7 +100,6 @@ def create_upsert(
 		f"\t{column_sql}\n"
 		f") VALUES\n"
 		f"{values_sql}\n"
-		f"AS new\n"
 		f"ON DUPLICATE KEY UPDATE\n"
 		f"{update_sql};"
 	)

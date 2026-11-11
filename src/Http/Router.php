@@ -5,181 +5,188 @@ declare(strict_types=1);
 namespace App\Http;
 
 use Psr\Container\ContainerInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 
-final class Router
+final class Router implements RequestHandlerInterface
 {
-	/**
-	 * @var array<int, array{
-	 *     method: string,
-	 *     path: string,
-	 *     handler: array{0: class-string, 1: string},
-	 *     regex: string,
-	 *     parameterNames: string[]
-	 * }>
-	 */
-	private array $routes = [];
+    /**
+     * @var array<int, array{
+     *     method: string,
+     *     path: string,
+     *     handler: array{0: class-string, 1: string},
+     *     regex: string,
+     *     parameterNames: string[]
+     * }>
+     */
+    private array $routes = [];
 
-	public function __construct(
-		private ContainerInterface $container,
-	) {
-	}
+    public function __construct(
+        private ContainerInterface $container,
+        private ApiKeyAuthentication $apiKeyAuthentication = new ApiKeyAuthentication(''),
+    ) {
+    }
 
-	/**
-	 * @param array{0: class-string, 1: string} $handler
-	 */
-	public function add(
-		string $method,
-		string $path,
-		array $handler,
-	): void {
-		[$regex, $parameterNames] = $this->compilePath(
-			$path,
-		);
+    /**
+     * @param array{0: class-string, 1: string} $handler
+     */
+    public function add(
+        string $method,
+        string $path,
+        array $handler,
+    ): void {
+        [$regex, $parameterNames] = $this->compilePath(
+            $path,
+        );
 
-		$this->routes[] = [
-			'method' => strtoupper($method),
-			'path' => $path,
-			'handler' => $handler,
-			'regex' => $regex,
-			'parameterNames' => $parameterNames,
-		];
-	}
+        $this->routes[] = [
+            'method' => strtoupper($method),
+            'path' => $path,
+            'handler' => $handler,
+            'regex' => $regex,
+            'parameterNames' => $parameterNames,
+        ];
+    }
 
-	public function dispatch(
-		string $method,
-		string $path,
-	): Response {
-		$method = strtoupper($method);
-		$allowedMethods = [];
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        if (!$this->apiKeyAuthentication->isAllowed($request)) {
+            return Response::json(['error' => 'Not Found'], 404);
+        }
 
-		foreach ($this->routes as $route) {
-			if (
-				preg_match(
-					$route['regex'],
-					$path,
-					$matches,
-				) !== 1
-			) {
-				continue;
-			}
+        $method = strtoupper($request->getMethod());
+        $path = $request->getUri()->getPath();
 
-			if ($route['method'] !== $method) {
-				$allowedMethods[] = $route['method'];
-				continue;
-			}
+        if ($path === '') {
+            $path = '/';
+        }
+        $allowedMethods = [];
 
-			$parameters = [];
+        foreach ($this->routes as $route) {
+            if (
+                preg_match(
+                    $route['regex'],
+                    $path,
+                    $matches,
+                ) !== 1
+            ) {
+                continue;
+            }
 
-			foreach ($route['parameterNames'] as $parameterName) {
-				$parameters[$parameterName] = rawurldecode(
-					(string)$matches[$parameterName],
-				);
-			}
+            if ($route['method'] !== $method) {
+                $allowedMethods[] = $route['method'];
+                continue;
+            }
 
-			[$controllerClass, $action] = $route['handler'];
+            $parameters = [];
 
-			$controller = $this->container->get(
-				$controllerClass,
-			);
+            foreach ($route['parameterNames'] as $parameterName) {
+                $parameters[$parameterName] = rawurldecode(
+                    (string)$matches[$parameterName],
+                );
+            }
 
-			if (!is_callable([$controller, $action])) {
-				throw new RuntimeException(
-					"Route handler is not callable: {$controllerClass}::{$action}",
-				);
-			}
+            [$controllerClass, $action] = $route['handler'];
 
-			$response = $controller->{$action}(
-				...$parameters,
-			);
+            $controller = $this->container->get(
+                $controllerClass,
+            );
 
-			if (!$response instanceof Response) {
-				throw new RuntimeException(
-					'Route handler must return Response',
-				);
-			}
+            if (!is_callable([$controller, $action])) {
+                throw new RuntimeException("Route handler is not callable: {$controllerClass}::{$action}");
+            }
 
-			return $response;
-		}
+            $response = $controller->{$action}(
+                $request,
+                ...$parameters,
+            );
 
-		if ($allowedMethods !== []) {
-			$allowedMethods = array_values(
-				array_unique($allowedMethods),
-			);
+            if (!$response instanceof ResponseInterface) {
+                throw new RuntimeException('Route handler must return ResponseInterface');
+            }
 
-			return Response::json(
-				[
-					'error' => 'Method Not Allowed',
-				],
-				405,
-				[
-					'Allow' => implode(', ', $allowedMethods),
-				],
-			);
-		}
+            return $response;
+        }
 
-		return Response::json(
-			[
-				'error' => 'Not Found',
-			],
-			404,
-		);
-	}
+        if ($allowedMethods !== []) {
+            $allowedMethods = array_values(
+                array_unique($allowedMethods),
+            );
 
-	/**
-	 * @return array{0: string, 1: string[]}
-	 */
-	private function compilePath(
-		string $path,
-	): array {
-		if ($path === '/') {
-			return [
-				'#^/?$#',
-				[],
-			];
-		}
+            return Response::json(
+                [
+                    'error' => 'Method Not Allowed',
+                ],
+                405,
+                [
+                    'Allow' => implode(', ', $allowedMethods),
+                ],
+            );
+        }
 
-		$segments = explode(
-			'/',
-			trim($path, '/'),
-		);
+        return Response::json(
+            [
+                'error' => 'Not Found',
+            ],
+            404,
+        );
+    }
 
-		$regexSegments = [];
-		$parameterNames = [];
+    /**
+     * @return array{0: string, 1: string[]}
+     */
+    private function compilePath(string $path): array
+    {
+        if ($path === '/') {
+            return [
+                '#^/?$#',
+                [],
+            ];
+        }
 
-		foreach ($segments as $segment) {
-			if (
-				preg_match(
-					'/^\{([A-Za-z_][A-Za-z0-9_]*)\}$/',
-					$segment,
-					$matches,
-				) === 1
-			) {
-				$parameterName = $matches[1];
+        $segments = explode(
+            '/',
+            trim($path, '/'),
+        );
 
-				$parameterNames[] = $parameterName;
+        $regexSegments = [];
+        $parameterNames = [];
 
-				$regexSegments[] = sprintf(
-					'(?P<%s>[^/]+)',
-					$parameterName,
-				);
+        foreach ($segments as $segment) {
+            if (
+                preg_match(
+                    '/^\{([A-Za-z_][A-Za-z0-9_]*)\}$/',
+                    $segment,
+                    $matches,
+                ) === 1
+            ) {
+                $parameterName = $matches[1];
 
-				continue;
-			}
+                $parameterNames[] = $parameterName;
 
-			$regexSegments[] = preg_quote(
-				$segment,
-				'#',
-			);
-		}
+                $regexSegments[] = sprintf(
+                    '(?P<%s>[^/]+)',
+                    $parameterName,
+                );
 
-		$regex = '#^/'
-			. implode('/', $regexSegments)
-			. '/?$#';
+                continue;
+            }
 
-		return [
-			$regex,
-			$parameterNames,
-		];
-	}
+            $regexSegments[] = preg_quote(
+                $segment,
+                '#',
+            );
+        }
+
+        $regex = '#^/'
+            . implode('/', $regexSegments)
+            . '/?$#';
+
+        return [
+            $regex,
+            $parameterNames,
+        ];
+    }
 }

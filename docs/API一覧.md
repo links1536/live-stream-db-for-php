@@ -1,144 +1,51 @@
 
-## talents / 配信者情報
-- GET /api/talents<br>
-配信者の情報をすべて取得する
+## API 認証
 
-- GET /api/talents/{id}<br>
-指定したIDの配信者の情報を取得する
+`/api/webhooks/*` を除く `/api/*` には、`API_ACCESS_KEY` と一致するクエリパラメータ `key` が必要です<br>
+（例：`/api/schedules?key=<API_ACCESS_KEY>`）
 
-```
-{
-	"talents": [
-		{
-			"id": "sample-talent",
-			"name": "配信者名",
-			"colorCode": "#FFFFFF",
-			"agencies": [
-				"sample-agency"
-			],
-			"platformDisplayIds": [
-				{
-					"platform": "YouTube",
-					"displayId": "@youtube-account"
-				}
-			]
-		}
-	]
-}
-```
+キーが未設定・空・不正の場合は `404 Not Found` を返します。設定と Pages Function 経由の運用は [README](../README.md) を参照してください。
 
-## agencies / 事務所情報
-- GET /api/agencies<br>
-事務所の情報をすべて取得する
+## schedules / 配信・動画投稿スケジュール
+- GET /api/schedules<br>
+すべての動画配信プラットフォームの動画・配信情報の配信および動画投稿の情報を取得する
 
-- GET /api/agencies/{id}<br>
-指定したIDの事務所の情報を取得する
+- GET /api/agencies/{agencyId}/schedules<br>
+特定の事務所所属タレントの、すべての動画配信プラットフォームの動画・配信情報の配信および動画投稿の情報を取得する
 
 ```
 {
-	"agencies": [
-		{
-			"id": "sample-agency",
-			"name": "事務所名",
-			"talents": [
-				"sample-talent"
-			]
-		}
-	]
-}
-```
-
-## platform-users / 配信プラットフォームのユーザー情報
-- GET /api/platform-users<br>
-すべての動画配信プラットフォームのユーザー情報を取得する
-
-- GET /api/platform-users/{platform}/{platformUserId}<br>
-指定した動画配信プラットフォームの指定したユーザー情報を取得する
-
-```
-{
-	"platformUsers": [
-		{
-			"platform": "YouTube",
-			"platformUserId": "UC...から始まるチャンネルID",
-			"talentId": "sample-talent",
-			"displayId": "@youtube-account",
-			"name": "チャンネル名",
-			"iconUrl": "チャンネルアイコンURL"
-		},
-		{
-			"platform": "TwitCasting",
-			"platformUserId": "数字の生ID",
-			"talentId": "sample-talent",
-			"displayId": "Xアカウントもしくはc:から始まる文字列",
-			"name": "ツイキャス表示名",
-			"iconUrl": "ユーザーアイコンURL"
-		},
-		{
-			"platform": "Twitch",
-			"platformUserId": "数字の生ID",
-			"talentId": "sample-talent",
-			"displayId": "sample-talent",
-			"name": "Twitch表示名",
-			"iconUrl": "ユーザーアイコンURL"
-		}
-	]
-}
-```
-
-## platform-videos / 配信プラットフォームの動画情報
-- GET /api/platform-videos<br>
-すべての動画配信プラットフォームの動画・配信情報を取得する
-
-- GET /api/platform-videos/{platform}/{videoId}<br>
-指定した動画配信プラットフォームの動画・配信情報を取得する
-
-```
-{
-	"platformVideos": [
+	"updated_at": "レスポンス生成日時",
+	"all_schedules": [
 		{
 			"platform": "プラットフォーム名",
-			"videoId": "プラットフォーム内の動画ID",
-			"platformUserId": "プラットフォーム内の内部ユーザーID",
-			"title": "動画タイトル",
-			"thumbnailUrl": "動画サムネイルのURL",
-			"privacyStatus": "動画の公開状況",
-			"publishedAt": "公開日時",
-			"scheduledStartAt": "開始予定日時",
-			"actualStartAt": "実際に開始した日時",
-			"actualEndAt": "配信が終了した日時"
+			"streamer_name": "配信者名",
+			"color": "配信者のカラーコード",
+			"agency": "所属事務所ID",
+			"video_id": "プラットフォーム内の動画・配信ID",
+			"title": "動画・配信タイトル",
+			"thumbnail": "動画・配信サムネイルのURL",
+			"status": "動画・配信の状態",
+			"start_time_iso": "実際に開始した日時",
+			"published_at_iso": "公開日時",
+			"display_time_iso": "表示・並び順に使用する日時",
+			"url": "動画・配信のURL"
 		}
 	]
 }
-
 ```
 
-### PrivacyStatus
-- Public<br>
-一般的な公開状態
-
-- MembershipOnly<br>
-メンバーシップ限定配信
-
-- PassPhrase<br>
-合言葉配信(ツイキャス想定)
-
-- Unlisted<br>
-限定公開配信
-
-- Private<br>
-完全非公開
 
 ## 各プラットフォームのWebhook用エンドポイント
-- GET /webhooks/youtube<br>
+- GET /api/webhooks/youtube<br>
 YouTube用。登録検証処理用エンドポイント
 
-- POST /webhooks/youtube<br>
+- POST /api/webhooks/youtube<br>
 YouTube用。実際に動画を公開・配信の待機所作成などを行った際の通知を受け付ける
 
-- POST /webhooks/twitch<br>
+- POST /api/webhooks/twitch<br>
 Twitch用。配信の開始・終了を受け付ける
 
-- POST /webhooks/twitcasting<br>
+- POST /api/webhooks/twitcasting<br>
 ツイキャス用。配信の開始・終了を受け付ける
 
