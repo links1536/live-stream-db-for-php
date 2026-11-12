@@ -83,6 +83,26 @@ Webhookの更新対象はグループにかかわらず取得します。間隔�
 `all:platform-videos:update`とRSS復旧コマンドは従来どおり全件更新を行います。
 低頻度グループでは、予定の前倒し・削除・非公開化の検知が次の取得まで遅れる場合があります。
 
+## Twitch Webhookの重複抑止
+
+既存DBには`database/migrations/09_create_twitch_webhook_processed_messages.sql`を適用してから、受信処理を更新してください。既存ボリュームには初期化用SQLが自動適用されません。
+
+成功済みMessage IDと元の成功応答をDBに保持します。同一IDの処理中は待機せずHTTP 503を返し、再送で再試行します。失敗した処理は成功済みにしません。
+
+期限切れ記録は次の専用コマンドで削除します。
+
+```powershell
+docker compose exec -T php php bin/console twitch:webhook-messages:delete-expired
+```
+
+cronの登録例（配置先と頻度は運用に合わせて調整）：
+
+```cron
+*/10 * * * * cd /path/to/project && docker compose exec -T php php bin/console twitch:webhook-messages:delete-expired
+```
+
+保持期限は通知日時と過去側の受理時間から求め、期限ちょうどは削除しません。外部APIの成功と処理済み記録の保存は一体化できないため、保存前にプロセスが停止した場合は外部操作が再実行される可能性があります。
+
 ## サービス復旧後のYouTube RSS強制更新
 
 停止中に受信できなかったWebhookを補うため、登録済みの全YouTubeチャンネルのRSSから動画IDを収集し、更新対象に保存したうえでYouTube Data APIによる通常の詳細更新を実行します。
