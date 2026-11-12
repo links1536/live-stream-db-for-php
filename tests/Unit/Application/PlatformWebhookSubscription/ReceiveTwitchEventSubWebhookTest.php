@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Application\PlatformWebhookSubscription;
 
 use App\Application\PlatformWebhookSubscription\ReceiveTwitchEventSubWebhook;
+use Tests\Support\InMemoryProcessedTwitchWebhookMessages;
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Domain\Twitch\TwitchStreamRepositoryInterface;
@@ -200,6 +201,7 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
             $repository ?? $this->createMock(TwitchStreamRepositoryInterface::class),
             $subscriptionRepository ?? $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class),
             new NullLogger(),
+            new InMemoryProcessedTwitchWebhookMessages(),
         );
     }
 

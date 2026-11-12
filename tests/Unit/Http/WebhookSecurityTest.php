@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Http;
 
 use App\Application\PlatformWebhookSubscription\ReceiveTwitchEventSubWebhook;
+use Tests\Support\InMemoryProcessedTwitchWebhookMessages;
 use App\Application\PlatformWebhookSubscription\ReceiveTwitCastingWebhook;
 use App\Application\PlatformWebhookSubscription\ReceiveYouTubeWebhook;
 use App\Application\PlatformWebhookSubscription\VerifyYouTubeWebhookSubscription;
@@ -81,6 +82,7 @@ final class WebhookSecurityTest extends TestCase
                     $this->streams,
                     $this->subscriptions,
                     $logger,
+                    new InMemoryProcessedTwitchWebhookMessages(),
                 ),
             ),
         ];

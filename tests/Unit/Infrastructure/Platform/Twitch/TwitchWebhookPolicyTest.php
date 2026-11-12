@@ -11,6 +11,18 @@ use PHPUnit\Framework\TestCase;
 
 final class TwitchWebhookPolicyTest extends TestCase
 {
+    public function testExpirationRoundsUpEvenOneNanosecondAndKeepsIntegralSeconds(): void
+    {
+        foreach (['' => '12:10:00', '.000000000' => '12:10:00', '.000000001' => '12:10:01', '.999999999' => '12:10:01'] as $fraction => $expected) {
+            self::assertSame('2026-01-01 ' . $expected, TwitchWebhookPolicy::expiresAt(
+                '2026-01-01T12:00:00' . $fraction . 'Z',
+            )->format('Y-m-d H:i:s'));
+        }
+        self::assertSame(1767268800 + 600, TwitchWebhookPolicy::expiresAt(
+            '2026-01-01T21:00:00+09:00',
+        )->getTimestamp());
+    }
+
     /** @return iterable<string, array{string, ?bool}> */
     public static function timestamps(): iterable
     {
