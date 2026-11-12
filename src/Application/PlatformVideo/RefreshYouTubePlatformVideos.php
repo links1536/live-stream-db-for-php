@@ -173,14 +173,15 @@ final class RefreshYouTubePlatformVideos
         // YouTubeは削除されたらなるべく早く適用する必要があるため
         $this->youTubeVideoRepository->deleteByVideoIds($deleteIds);
         $this->youTubeVideoRepository->saveAll($platformVideos);
-        $this->platformVideoUpdateTargetRepository->deleteAllByPlatformIdAndVideoIds(PlatformId::YouTube, $receivedIds);
+        $completedIds = array_merge($receivedIds, $deleteIds);
+        $this->platformVideoUpdateTargetRepository->deleteAllByPlatformIdAndVideoIds(PlatformId::YouTube, $completedIds);
 
         $this->logger->debug(
             '[YouTube 動画更新] 一括完了',
             [
                 'requestCount' => count($platformVideoIds),
                 'savedCount' => count($platformVideos),
-                'completedUpdateTargetCount' => count($receivedIds),
+                'completedUpdateTargetCount' => count($completedIds),
             ],
         );
         return true;
