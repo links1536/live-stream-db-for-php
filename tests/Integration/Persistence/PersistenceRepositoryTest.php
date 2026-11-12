@@ -31,6 +31,7 @@ use RuntimeException;
 use DateTimeImmutable;
 use PDO;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\TestDatabase;
 
 final class PersistenceRepositoryTest extends TestCase
 {
@@ -41,21 +42,27 @@ final class PersistenceRepositoryTest extends TestCase
         $this->pdo = $this->connection()->getConnection();
 
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-        foreach (
-            [
-            'platform_webhook_subscriptions',
-            'platform_videos',
-            'platform_users',
-            'platform_video_update_targets',
-            'agency_talents',
-            'talent_platform_display_ids',
-            'agencies',
-            'talents',
-            ] as $table
-        ) {
-            $this->pdo->exec("DELETE FROM {$table}");
+        try {
+            foreach (
+                [
+                    'platform_webhook_subscriptions',
+                    'youtube_videos',
+                    'twitcasting_movies',
+                    'twitch_streams',
+                    'twitch_videos',
+                    'platform_users',
+                    'platform_video_update_targets',
+                    'agency_talents',
+                    'talent_platform_display_ids',
+                    'agencies',
+                    'talents',
+                ] as $table
+            ) {
+                $this->pdo->exec("DELETE FROM {$table}");
+            }
+        } finally {
+            $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
         }
-        $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
     }
 
     public function testPlatformUserRepositorySavesUpdatesFindsAndDeletes(): void
@@ -394,7 +401,8 @@ final class PersistenceRepositoryTest extends TestCase
                     is_live_streaming, scheduled_start_at, actual_start_at, actual_end_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             );
-            foreach ([
+            foreach (
+                [
                 ['ordinary', 0, null, null, null],
                 ['ended', 1, null, '2026-01-01 00:00:00', '2026-01-01 01:00:00'],
                 ['live', 1, '2026-01-03 00:00:00', '2026-01-01 00:00:00', null],
@@ -404,7 +412,8 @@ final class PersistenceRepositoryTest extends TestCase
                 ['after-hour', 1, '2026-01-01 01:00:01', null, null],
                 ['day', 1, '2026-01-02 00:00:00', null, null],
                 ['after-day', 1, '2026-01-02 00:00:01', null, null],
-            ] as [$id, $live, $scheduled, $started, $ended]) {
+                ] as [$id, $live, $scheduled, $started, $ended]
+            ) {
                 $statement->execute([$id, 'channel', '動画', '', 'public', $live, $scheduled, $started, $ended]);
             }
             $repository = new \App\Infrastructure\Persistence\YouTubeVideoRepository($connection);
@@ -435,39 +444,6 @@ final class PersistenceRepositoryTest extends TestCase
 
     private function connection(): Connection
     {
-        return new Connection(
-            sprintf(
-                'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
-                $this->testEnvironment('DB_HOST'),
-                $this->testEnvironment('DB_PORT'),
-                $this->testEnvironment('DB_NAME'),
-            ),
-            $this->testEnvironment('DB_USER'),
-            $this->testEnvironment('DB_PASSWORD'),
-        );
-    }
-
-    private function testEnvironment(string $name): string
-    {
-        $value = getenv('TEST_' . $name);
-
-        if (is_string($value) && $value !== '') {
-            return $value;
-        }
-
-        $value = $this->requiredEnvironment($name);
-
-        return $name === 'DB_NAME'
-            ? $value . '_test'
-            : $value;
-    }
-
-    private function requiredEnvironment(string $name): string
-    {
-        $value = getenv($name);
-        self::assertIsString($value, "{$name} must be set for integration tests");
-        self::assertNotSame('', $value, "{$name} must not be empty for integration tests");
-
-        return $value;
+        return TestDatabase::connection();
     }
 }

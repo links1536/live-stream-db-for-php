@@ -151,7 +151,7 @@ final class TwitchStreamRepository implements TwitchStreamRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->prepare(
             'DELETE FROM twitch_streams
-            WHERE ended_at <= :expired_before',
+            WHERE ended_at < :expired_before',
         );
 
         $stmt->execute([

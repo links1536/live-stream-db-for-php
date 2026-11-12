@@ -19,6 +19,10 @@ final class ConsoleCommandDispatchTest extends TestCase
     public static function webhookCommands(): array
     {
         return [
+            'Twitch message cleanup' => [
+                'twitch:webhook-messages:delete-expired',
+                \App\Console\Command\DeleteExpiredTwitchWebhookMessagesCommand::class,
+            ],
             'all sync' => ['all:webhook-subscriptions:sync', SyncAllPlatformWebhookSubscriptionCommand::class],
             'Twitch sync' => ['twitch:webhook-subscriptions:sync', SyncTwitchWebhookSubscriptionCommand::class],
             'TwitCasting sync' => ['twitcasting:webhook-subscriptions:sync', SyncTwitCastingWebhookSubscriptionCommand::class],

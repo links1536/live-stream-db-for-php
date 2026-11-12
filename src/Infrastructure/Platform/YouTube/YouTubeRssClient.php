@@ -31,9 +31,11 @@ final class YouTubeRssClient implements YouTubeRssClientInterface
         $previous = libxml_use_internal_errors(true);
         try {
             $xml = simplexml_load_string($response->getBody(), options: LIBXML_NONET);
-            if ($xml === false || $xml->getName() !== 'feed' || $xml->xpath(
-                'self::*[namespace-uri()="http://www.w3.org/2005/Atom"]',
-            ) === []) {
+            if (
+                $xml === false || $xml->getName() !== 'feed' || $xml->xpath(
+                    'self::*[namespace-uri()="http://www.w3.org/2005/Atom"]',
+                ) === []
+            ) {
                 throw new RuntimeException('YouTube RSS の XML が不正です');
             }
             $xml->registerXPathNamespace('atom', 'http://www.w3.org/2005/Atom');
