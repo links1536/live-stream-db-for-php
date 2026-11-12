@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Application\PlatformVideo;
 
-use App\Application\PlatformVideo\RefreshTwitchVideos;
+use App\Application\PlatformVideo\RefreshTwitchPlatformStreams;
+use App\Application\PlatformVideo\RefreshTwitchPlatformVideos;
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
 use App\Domain\Twitch\TwitchStreamRepositoryInterface;
@@ -20,28 +21,139 @@ use RuntimeException;
 
 final class RefreshTwitchVideosTest extends TestCase
 {
-    public static function scenarios(): array
+    /** @return iterable<string, array{string}> */
+    public static function resourceKinds(): iterable
     {
-        return [
-            ['normal'], ['offline'], ['stream-fetch'], ['stream-save'], ['video-fetch'], ['video-save'],
-        ];
+        yield '配信' => ['stream'];
+        yield '動画' => ['video'];
     }
 
-    #[DataProvider('scenarios')]
-    public function testUpdatesStreamsThenVideosAndContinuesAfterFailures(string $scenario): void
+    /** @return iterable<string, array{string, string}> */
+    public static function refreshScenarios(): iterable
+    {
+        foreach (['stream', 'video'] as $kind) {
+            foreach (['normal', 'empty', 'fetch-failure', 'save-failure'] as $scenario) {
+                yield $kind . ':' . $scenario => [$kind, $scenario];
+            }
+        }
+    }
+
+    #[DataProvider('refreshScenarios')]
+    public function testUpdatesEveryUserAndPreservesDataOnFailure(string $kind, string $scenario): void
     {
         $users = $this->createMock(PlatformUserRepositoryInterface::class);
         $users->expects(self::once())->method('findPlatformUserIdsByPlatformId')
             ->with(PlatformId::Twitch)->willReturn(['user-1', 'user-2']);
-        $streams = [];
-        $videos = [];
-        foreach (['user-1', 'user-2'] as $user) {
-            $date = new DateTimeImmutable('2026-10-04T00:00:00Z');
-            $streams[$user] = new TwitchStream('stream-' . $user, $user, '配信', 'https://example.com/stream.jpg', $date);
-            $videos[$user] = new TwitchVideo(
-                'video-' . $user,
-                'stream-' . $user,
-                $user,
+        $api = $this->createMock(TwitchHelixApiClientInterface::class);
+        $streams = $this->createMock(TwitchStreamRepositoryInterface::class);
+        $videos = $this->createMock(TwitchVideoRepositoryInterface::class);
+        $streams->expects(self::never())->method('end');
+        $streams->expects(self::never())->method('save');
+        $streams->expects(self::never())->method('deleteExpiredBefore');
+        $videos->expects(self::never())->method('deleteExpiredBefore');
+        $first = $this->createItem($kind, 'user-1');
+        $second = $this->createItem($kind, 'user-2');
+        $requests = [];
+        $saved = [];
+        $fetch = static function (array|string $argument) use ($scenario, $first, $second, &$requests): array {
+            $requests[] = $argument;
+            if (count($requests) === 1 && $scenario === 'fetch-failure') {
+                throw new RuntimeException('取得失敗');
+            }
+            if ($scenario === 'empty') {
+                return [];
+            }
+            return [count($requests) === 1 ? $first : $second];
+        };
+        $save = static function (array $items) use ($scenario, &$saved): void {
+            $saved[] = $items;
+            if (count($saved) === 1 && $scenario === 'save-failure') {
+                throw new RuntimeException('保存失敗');
+            }
+        };
+        $saveCount = $scenario === 'fetch-failure' ? 1 : 2;
+        if ($kind === 'stream') {
+            $api->expects(self::exactly(2))->method('findStreamsByUserIds')->willReturnCallback($fetch);
+            $api->expects(self::never())->method('findVideosByUserId');
+            $streams->expects(self::exactly($saveCount))->method('saveAll')->willReturnCallback($save);
+            $videos->expects(self::never())->method('saveAll');
+            $refresh = new RefreshTwitchPlatformStreams($users, $streams, $api);
+        } else {
+            $api->expects(self::exactly(2))->method('findVideosByUserId')->willReturnCallback($fetch);
+            $api->expects(self::never())->method('findStreamsByUserIds');
+            $videos->expects(self::exactly($saveCount))->method('saveAll')->willReturnCallback($save);
+            $streams->expects(self::never())->method('saveAll');
+            $refresh = new RefreshTwitchPlatformVideos($users, $videos, $api);
+        }
+
+        $refresh->execute();
+
+        self::assertSame($kind === 'stream' ? [['user-1'], ['user-2']] : ['user-1', 'user-2'], $requests);
+        self::assertSame(match ($scenario) {
+            'empty' => [[], []],
+            'fetch-failure' => [[$second]],
+            default => [[$first], [$second]],
+        }, $saved);
+    }
+
+    #[DataProvider('resourceKinds')]
+    public function testPassesEveryFetchedItemToBulkSave(string $kind): void
+    {
+        $users = $this->createMock(PlatformUserRepositoryInterface::class);
+        $users->method('findPlatformUserIdsByPlatformId')->willReturn(['user-1']);
+        $items = [$this->createItem($kind, 'user-1', 'first'), $this->createItem($kind, 'user-1', 'second')];
+        $api = $this->createMock(TwitchHelixApiClientInterface::class);
+        $saved = [];
+        $save = static function (array $received) use (&$saved): void {
+            $saved[] = $received;
+        };
+        if ($kind === 'stream') {
+            $api->expects(self::once())->method('findStreamsByUserIds')->with(['user-1'])->willReturn($items);
+            $repository = $this->createMock(TwitchStreamRepositoryInterface::class);
+            $repository->expects(self::once())->method('saveAll')->willReturnCallback($save);
+            $refresh = new RefreshTwitchPlatformStreams($users, $repository, $api);
+        } else {
+            $api->expects(self::once())->method('findVideosByUserId')->with('user-1')->willReturn($items);
+            $repository = $this->createMock(TwitchVideoRepositoryInterface::class);
+            $repository->expects(self::once())->method('saveAll')->willReturnCallback($save);
+            $refresh = new RefreshTwitchPlatformVideos($users, $repository, $api);
+        }
+
+        $refresh->execute();
+
+        self::assertSame([$items], $saved);
+    }
+
+    #[DataProvider('resourceKinds')]
+    public function testNoUsersDoesNotCallApiOrRepositories(string $kind): void
+    {
+        $users = $this->createMock(PlatformUserRepositoryInterface::class);
+        $users->method('findPlatformUserIdsByPlatformId')->with(PlatformId::Twitch)->willReturn([]);
+        $streams = $this->createMock(TwitchStreamRepositoryInterface::class);
+        $streams->expects(self::never())->method('save');
+        $streams->expects(self::never())->method('saveAll');
+        $streams->expects(self::never())->method('end');
+        $videos = $this->createMock(TwitchVideoRepositoryInterface::class);
+        $videos->expects(self::never())->method('saveAll');
+        $api = $this->createMock(TwitchHelixApiClientInterface::class);
+        $api->expects(self::never())->method('findStreamsByUserIds');
+        $api->expects(self::never())->method('findVideosByUserId');
+        $refresh = $kind === 'stream'
+            ? new RefreshTwitchPlatformStreams($users, $streams, $api)
+            : new RefreshTwitchPlatformVideos($users, $videos, $api);
+
+        $refresh->execute();
+    }
+
+    private function createItem(string $kind, string $userId, string $suffix = 'item'): TwitchStream|TwitchVideo
+    {
+        $date = new DateTimeImmutable('2026-10-04T00:00:00Z');
+        return $kind === 'stream'
+            ? new TwitchStream('stream-' . $userId . $suffix, $userId, '配信', 'https://example.com/stream.jpg', $date)
+            : new TwitchVideo(
+                'video-' . $userId . $suffix,
+                'stream-' . $userId . $suffix,
+                $userId,
                 '動画',
                 'https://example.com/video.jpg',
                 TwitchVideoType::Archive,
@@ -49,108 +161,5 @@ final class RefreshTwitchVideosTest extends TestCase
                 $date,
                 $date,
             );
-        }
-        $operations = [];
-        $api = $this->createMock(TwitchHelixApiClientInterface::class);
-        $api->expects(self::exactly(2))->method('findStreamsByUserIds')
-            ->willReturnCallback(static function (array $ids) use ($scenario, $streams, &$operations): array {
-                self::assertCount(1, $ids);
-                $user = $ids[0];
-                $operations[] = 'stream-fetch:' . $user;
-                if ($user === 'user-1' && $scenario === 'stream-fetch') {
-                    throw new RuntimeException('stream fetch failed');
-                }
-                return $scenario === 'offline' ? [] : [$streams[$user]];
-            });
-        $api->expects(self::exactly(2))->method('findVideosByUserId')
-            ->willReturnCallback(static function (string $user) use ($scenario, $videos, &$operations): array {
-                $operations[] = 'video-fetch:' . $user;
-                if ($user === 'user-1' && $scenario === 'video-fetch') {
-                    throw new RuntimeException('video fetch failed');
-                }
-                return [$videos[$user]];
-            });
-        $streamRepository = $this->createMock(TwitchStreamRepositoryInterface::class);
-        $streamSaveCount = $scenario === 'stream-fetch' ? 1 : 2;
-        $streamRepository->expects(self::exactly($streamSaveCount))->method('saveAll')
-            ->willReturnCallback(static function (array $items) use ($scenario, $streams, &$operations): void {
-                if ($scenario === 'offline') {
-                    self::assertSame([], $items);
-                    return;
-                }
-                self::assertCount(1, $items);
-                $stream = $items[0];
-                self::assertSame($streams[$stream->getUserId()], $stream);
-                $operations[] = 'stream-save:' . $stream->getUserId();
-                if ($stream->getUserId() === 'user-1' && $scenario === 'stream-save') {
-                    throw new RuntimeException('stream save failed');
-                }
-            });
-        $streamRepository->expects(self::never())->method('end');
-        $streamRepository->expects(self::never())->method('save');
-        $videoRepository = $this->createMock(TwitchVideoRepositoryInterface::class);
-        $videoRepository->expects(self::exactly($scenario === 'video-fetch' ? 1 : 2))->method('saveAll')
-            ->willReturnCallback(static function (array $items) use ($scenario, $videos, &$operations): void {
-                self::assertCount(1, $items);
-                $video = $items[0];
-                self::assertSame($videos[$video->getUserId()], $video);
-                $operations[] = 'video-save:' . $video->getUserId();
-                if ($video->getUserId() === 'user-1' && $scenario === 'video-save') {
-                    throw new RuntimeException('video save failed');
-                }
-            });
-
-        (new RefreshTwitchVideos($users, $streamRepository, $videoRepository, $api))->execute();
-
-        $expected = [];
-        foreach (['user-1', 'user-2'] as $user) {
-            $expected[] = 'stream-fetch:' . $user;
-            if ($scenario !== 'offline' && !($user === 'user-1' && $scenario === 'stream-fetch')) {
-                $expected[] = 'stream-save:' . $user;
-            }
-            $expected[] = 'video-fetch:' . $user;
-            if (!($user === 'user-1' && $scenario === 'video-fetch')) {
-                $expected[] = 'video-save:' . $user;
-            }
-        }
-        self::assertSame($expected, $operations);
-    }
-
-    public function testPassesAllFetchedStreamsToOneBulkSave(): void
-    {
-        $users = $this->createMock(PlatformUserRepositoryInterface::class);
-        $users->method('findPlatformUserIdsByPlatformId')->willReturn(['user-1']);
-        $startedAt = new DateTimeImmutable('2026-10-04T00:00:00Z');
-        $fetchedStreams = [
-            new TwitchStream('stream-1', 'user-1', '配信1', 'https://example.com/1.jpg', $startedAt),
-            new TwitchStream('stream-2', 'user-1', '配信2', 'https://example.com/2.jpg', $startedAt),
-        ];
-        $api = $this->createMock(TwitchHelixApiClientInterface::class);
-        $api->method('findStreamsByUserIds')->with(['user-1'])->willReturn($fetchedStreams);
-        $api->method('findVideosByUserId')->with('user-1')->willReturn([]);
-        $streams = $this->createMock(TwitchStreamRepositoryInterface::class);
-        $streams->expects(self::once())->method('saveAll')->with($fetchedStreams);
-        $streams->expects(self::never())->method('save');
-        $videos = $this->createMock(TwitchVideoRepositoryInterface::class);
-        $videos->expects(self::once())->method('saveAll')->with([]);
-
-        $refresh = new RefreshTwitchVideos($users, $streams, $videos, $api);
-        $refresh->execute();
-    }
-
-    public function testNoUsersDoesNotCallApiOrRepositories(): void
-    {
-        $users = $this->createMock(PlatformUserRepositoryInterface::class);
-        $users->method('findPlatformUserIdsByPlatformId')->with(PlatformId::Twitch)->willReturn([]);
-        $streams = $this->createMock(TwitchStreamRepositoryInterface::class);
-        $streams->expects(self::never())->method('save');
-        $streams->expects(self::never())->method('saveAll');
-        $videos = $this->createMock(TwitchVideoRepositoryInterface::class);
-        $videos->expects(self::never())->method('saveAll');
-        $api = $this->createMock(TwitchHelixApiClientInterface::class);
-        $api->expects(self::never())->method('findStreamsByUserIds');
-        $api->expects(self::never())->method('findVideosByUserId');
-
-        (new RefreshTwitchVideos($users, $streams, $videos, $api))->execute();
     }
 }
