@@ -10,6 +10,7 @@ use App\Infrastructure\Database\DatabaseDateTime;
 use DateTimeImmutable;
 use PDO;
 
+/** @phpstan-import-type ScheduleRow from ScheduleQueryServiceInterface */
 final class ScheduleQueryService implements ScheduleQueryServiceInterface
 {
     public function __construct(private Connection $connection)
@@ -26,6 +27,7 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
         return $this->find($agencyId, $startLimitAt, $endLimitAt);
     }
 
+    /** @return list<ScheduleRow> */
     private function find(?string $agencyId, DateTimeImmutable $startLimitAt, DateTimeImmutable $endLimitAt): array
     {
         $agencyJoin = $agencyId === null
@@ -56,7 +58,7 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
             ' . $agencyJoin . '
             WHERE item.display_at IS NOT NULL
                 ' . $agencyWhere . '
-                AND (item.is_live = 1 OR item.end_at BETWEEN :start_limit_at AND :end_limit_at)
+                AND (item.is_live = 1 OR item.display_at BETWEEN :start_limit_at AND :end_limit_at)
             ORDER BY item.display_at DESC',
         );
         $parameters = [
@@ -136,6 +138,7 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
             FROM twitch_streams
             INNER JOIN platform_users AS twitch_users
                 ON twitch_streams.user_id = twitch_users.platform_user_id
+                AND twitch_users.platform_id = 3
             LEFT JOIN twitch_videos archives
                 ON twitch_streams.stream_id = archives.stream_id
             WHERE archives.stream_id IS NULL

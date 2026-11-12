@@ -85,7 +85,7 @@ final class TwitCastingMovieRepository implements TwitCastingMovieRepositoryInte
         $statement = $this->connection->getConnection()->prepare(
             'DELETE FROM twitcasting_movies
             WHERE is_live = 0
-                AND DATE_ADD(created_at, INTERVAL duration SECOND) <= :expired_before',
+                AND DATE_ADD(created_at, INTERVAL duration SECOND) < :expired_before',
         );
         $statement->execute(['expired_before' => DatabaseDateTime::format($expiredBefore)]);
         return $statement->rowCount();

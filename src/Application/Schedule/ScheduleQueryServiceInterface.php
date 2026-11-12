@@ -7,41 +7,27 @@ namespace App\Application\Schedule;
 use DateTimeImmutable;
 
 // App\Application\Schedule\ScheduleQueryServiceInterface
+/**
+ * @phpstan-type ScheduleRow array{
+ *     platform: string,
+ *     streamer_name: string,
+ *     color: ?string,
+ *     agency: string,
+ *     video_id: string,
+ *     title: string,
+ *     thumbnail: string,
+ *     status: string,
+ *     start_time_iso: ?string,
+ *     published_at_iso: ?string,
+ *     display_time_iso: ?string,
+ *     url: string
+ * }
+ */
 interface ScheduleQueryServiceInterface
 {
-    /**
-     * @return array{
-     *      platform : string,
-     *      streamer_name : string,
-     *      color : string | null,
-     *      agency : string,
-     *      video_id : string,
-     *      title : string,
-     *      thumbnail : string,
-     *      status : string,
-     *      start_time_iso : string | null,
-     *      published_at_iso : string | null,
-     *      display_time_iso : string | null,
-     *      url : string,
-     * }
-     */
+    /** @return list<ScheduleRow> */
     public function findAllByDisplayTimeBetween(DateTimeImmutable $startLimitAt, DateTimeImmutable $endLimitAt): array;
 
-    /**
-     * @return array{
-     *      platform : string,
-     *      streamer_name : string,
-     *      color : string | null,
-     *      agency : string,
-     *      video_id : string,
-     *      title : string,
-     *      thumbnail : string,
-     *      status : string,
-     *      start_time_iso : string | null,
-     *      published_at_iso : string | null,
-     *      display_time_iso : string | null,
-     *      url : string,
-     * }
-     */
+    /** @return list<ScheduleRow> */
     public function findAllByAgencyIdAndDisplayTimeBetween(string $agencyId, DateTimeImmutable $startLimitAt, DateTimeImmutable $endLimitAt): array;
 }

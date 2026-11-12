@@ -116,10 +116,13 @@ final class YouTubeVideoRepository implements YouTubeVideoRepositoryInterface
     {
         $statement = $this->connection->getConnection()->prepare(
             'DELETE FROM youtube_videos
-            WHERE actual_end_at <= :expired_before
-                OR (is_live_streaming = 0 AND published_at <= :expired_before)',
+            WHERE actual_end_at < :ended_before
+                OR (is_live_streaming = 0 AND published_at < :published_before)',
         );
-        $statement->execute(['expired_before' => DatabaseDateTime::format($expiredBefore)]);
+        $statement->execute([
+            'ended_before' => DatabaseDateTime::format($expiredBefore),
+            'published_before' => DatabaseDateTime::format($expiredBefore),
+        ]);
         return $statement->rowCount();
     }
 
