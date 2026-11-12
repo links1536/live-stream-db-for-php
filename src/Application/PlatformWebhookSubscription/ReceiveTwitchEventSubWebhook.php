@@ -6,6 +6,7 @@ namespace App\Application\PlatformWebhookSubscription;
 
 use App\Domain\Platform\PlatformId;
 use App\Domain\Twitch\TwitchStreamRepositoryInterface;
+use App\Domain\Twitch\ProcessedTwitchWebhookMessageRepositoryInterface;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
 use App\Http\Response;
@@ -33,6 +34,7 @@ final class ReceiveTwitchEventSubWebhook
         private TwitchStreamRepositoryInterface $twitchStreamRepository,
         private PlatformWebhookSubscriptionRepositoryInterface $platformWebhookSubscriptionRepository,
         LoggerInterface $logger,
+        private ProcessedTwitchWebhookMessageRepositoryInterface $processedMessages,
     ) {
         $this->logger = new ContextLogger(
             $logger,
@@ -85,6 +87,32 @@ final class ReceiveTwitchEventSubWebhook
             return Response::text('', 400);
         }
 
+        if (!$this->processedMessages->acquire($messageId)) {
+            return Response::text('', 503);
+        }
+        try {
+            $processed = $this->processedMessages->find($messageId);
+            if ($processed !== null) {
+                return Response::text($processed['response_body'], $processed['response_status']);
+            }
+            $response = $this->handleMessage($rawBody, $messageTimestamp, $messageType);
+            if (in_array($response->getStatusCode(), [200, 204], true)) {
+                $this->processedMessages->save(
+                    $messageId,
+                    $response->getStatusCode(),
+                    (string) $response->getBody(),
+                    new DateTimeImmutable(),
+                    TwitchWebhookPolicy::expiresAt($messageTimestamp),
+                );
+            }
+            return $response;
+        } finally {
+            $this->processedMessages->release($messageId);
+        }
+    }
+
+    private function handleMessage(string $rawBody, string $messageTimestamp, string $messageType): ResponseInterface
+    {
         try {
             $receiveData = json_decode($rawBody, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {

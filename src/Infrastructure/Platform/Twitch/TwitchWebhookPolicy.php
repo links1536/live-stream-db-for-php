@@ -11,6 +11,14 @@ final class TwitchWebhookPolicy
     public const int MAX_PAST_SECONDS = 600;
     public const int MAX_FUTURE_SECONDS = 600;
 
+    /** 検証済みの通知日時から、保持期限を秒単位で切り上げて求める。 */
+    public static function expiresAt(string $timestamp): DateTimeImmutable
+    {
+        $date = new DateTimeImmutable($timestamp);
+        $hasFraction = preg_match('/\.[0-9]*[1-9][0-9]*(?:Z|[+-])/', $timestamp) === 1;
+        return $date->setTimestamp($date->getTimestamp() + self::MAX_PAST_SECONDS + (int) $hasFraction);
+    }
+
     /** 形式不正はnull、許容範囲内はtrue、範囲外はfalseを返す。 */
     public static function acceptsTimestamp(string $value, DateTimeImmutable $now): ?bool
     {

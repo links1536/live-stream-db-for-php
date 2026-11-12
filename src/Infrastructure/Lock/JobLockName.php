@@ -9,4 +9,5 @@ enum JobLockName: string
     case UpdateUsers = 'update_users';
     case UpdateVideos = 'update_videos';
     case UpdateWebhooks = 'update_webhooks';
+    case DeleteTwitchWebhookMessages = 'delete_twitch_webhook_messages';
 }

@@ -37,6 +37,9 @@ $container = require dirname(__DIR__) . '/bootstrap/app.php';
 $commandName = $argv[1] ?? null;
 
 switch ($commandName) {
+    case 'twitch:webhook-messages:delete-expired':
+        $command = $container->get(\App\Console\Command\DeleteExpiredTwitchWebhookMessagesCommand::class);
+        exit($command->execute());
 
     /**
      * YouTube

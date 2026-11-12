@@ -276,6 +276,10 @@ return [
         TwitchVideoRepository::class,
     ),
 
+    \App\Domain\Twitch\ProcessedTwitchWebhookMessageRepositoryInterface::class => autowire(
+        \App\Infrastructure\Persistence\ProcessedTwitchWebhookMessageRepository::class,
+    ),
+
     PlatformWebhookSubscriptionRepositoryInterface::class => autowire(
         PlatformWebhookSubscriptionRepository::class,
     ),
