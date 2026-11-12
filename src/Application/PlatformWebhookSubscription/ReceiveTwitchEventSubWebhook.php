@@ -14,6 +14,7 @@ use App\Infrastructure\Platform\Twitch\TwitchHelixApiClientInterface;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookConfig;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookClientInterface;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookType;
+use App\Infrastructure\Platform\Twitch\TwitchWebhookPolicy;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use DateTimeImmutable;
@@ -73,6 +74,11 @@ final class ReceiveTwitchEventSubWebhook
             return Response::text('', 403);
         }
 
+        $timestampAccepted = TwitchWebhookPolicy::acceptsTimestamp($messageTimestamp, new DateTimeImmutable());
+        if ($timestampAccepted !== true) {
+            return Response::text('', $timestampAccepted === null ? 400 : 403);
+        }
+
         if ($messageType === null) {
             $this->logger->warning('[Twitch EventSub] メッセージタイプが不明です');
 
@@ -81,10 +87,47 @@ final class ReceiveTwitchEventSubWebhook
 
         try {
             $receiveData = json_decode($rawBody, true, flags: JSON_THROW_ON_ERROR);
-        } catch (JsonException $e) {
+        } catch (JsonException) {
             $this->logger->warning('[Twitch EventSub] JSON以外のレスポンスを受信');
 
-            throw new RuntimeException('Twitch EventSub の通知をJSONとして解析できませんでした', previous: $e);
+            return Response::text('', 400);
+        }
+
+        if (!is_array($receiveData) || array_is_list($receiveData)) {
+            return Response::text('', 400);
+        }
+        $subscription = $receiveData['subscription'] ?? null;
+        if (!is_array($subscription) || !is_string($subscription['type'] ?? null) || $subscription['type'] === '') {
+            return Response::text('', 400);
+        }
+        if ($messageType === 'webhook_callback_verification' || $messageType === 'revocation') {
+            $condition = $subscription['condition'] ?? null;
+            if (
+                !is_array($condition)
+                || !is_string($condition['broadcaster_user_id'] ?? null)
+                || $condition['broadcaster_user_id'] === ''
+                || ($messageType === 'webhook_callback_verification' && !is_string($receiveData['challenge'] ?? null))
+            ) {
+                return Response::text('', 400);
+            }
+        } elseif ($messageType === 'notification') {
+            $event = $receiveData['event'] ?? null;
+            if (!is_array($event)) {
+                return Response::text('', 400);
+            }
+            if (TwitchWebhookType::tryFrom($subscription['type']) !== null) {
+                if (
+                    !is_string($event['id'] ?? null)
+                    || $event['id'] === ''
+                    || !is_string($event['broadcaster_user_id'] ?? null)
+                    || $event['broadcaster_user_id'] === ''
+                ) {
+                    return Response::text('', 400);
+                }
+            }
+        }
+        if (TwitchWebhookType::tryFrom($subscription['type']) === null) {
+            return Response::text('', 204);
         }
 
         // 購読検証
@@ -103,7 +146,7 @@ final class ReceiveTwitchEventSubWebhook
             ],
         );
 
-        return Response::text('', 400);
+        return Response::text('', 204);
     }
 
     private function verifyMessage(
@@ -116,6 +159,7 @@ final class ReceiveTwitchEventSubWebhook
         return hash_equals($expectedSignature, $requestSignature);
     }
 
+    /** @param array<string, mixed> $receiveData */
     private function onReceiveVerifyWebhook(array $receiveData): ResponseInterface
     {
         /*
@@ -157,6 +201,7 @@ final class ReceiveTwitchEventSubWebhook
         return Response::text($challenge);
     }
 
+    /** @param array<string, mixed> $receiveData */
     private function onReceiveRevocation(array $receiveData): ResponseInterface
     {
         /*
@@ -214,6 +259,7 @@ final class ReceiveTwitchEventSubWebhook
         return Response::text('', 204);
     }
 
+    /** @param array<string, mixed> $receiveData */
     private function onReceiveNotification(array $receiveData, string $messageTimestamp): ResponseInterface
     {
         /*
@@ -249,6 +295,7 @@ final class ReceiveTwitchEventSubWebhook
         return Response::text('', 204);
     }
 
+    /** @param array<string, mixed> $event */
     private function onReceiveStreamOnline(array $event): void
     {
         /*
@@ -275,6 +322,7 @@ final class ReceiveTwitchEventSubWebhook
         }
     }
 
+    /** @param array<string, mixed> $event */
     private function onReceiveStreamOffline(array $event, string $messageTimestamp): void
     {
         /*

@@ -14,6 +14,7 @@ use App\Http\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
 use DateTimeImmutable;
+use DateMalformedStringException;
 use LibXMLError;
 use SimpleXMLElement;
 
@@ -79,8 +80,14 @@ final class ReceiveYouTubeWebhook
         // ==============================
         // 3. XML 解析
         // ==============================
-        libxml_use_internal_errors(true);
-        $xml = simplexml_load_string($rawBody);
+        $previousErrorMode = libxml_use_internal_errors(true);
+        try {
+            $xml = simplexml_load_string($rawBody, options: LIBXML_NONET);
+            $xmlErrors = libxml_get_errors();
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previousErrorMode);
+        }
         if ($xml === false) {
             $errors = array_map(
                 static fn (LibXMLError $error): array => [
@@ -90,7 +97,7 @@ final class ReceiveYouTubeWebhook
                     'column' => $error->column,
                     'message' => trim($error->message),
                 ],
-                libxml_get_errors(),
+                $xmlErrors,
             );
 
             $this->logger->error(
@@ -157,10 +164,17 @@ final class ReceiveYouTubeWebhook
                 ],
             );
 
+            try {
+                $detectedAt = new DateTimeImmutable($updatedAt);
+            } catch (DateMalformedStringException) {
+                $this->logger->warning('Webhookのupdatedが不正です', ['videoId' => $videoId]);
+                continue;
+            }
+
             $updates[] = new PlatformVideoUpdateTarget(
                 platformId: PlatformId::YouTube,
                 videoId: $videoId,
-                detectedAt: new DateTimeImmutable($updatedAt),
+                detectedAt: $detectedAt,
             );
         }
 

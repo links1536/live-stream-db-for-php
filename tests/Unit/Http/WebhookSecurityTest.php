@@ -9,6 +9,7 @@ use App\Application\PlatformWebhookSubscription\ReceiveTwitCastingWebhook;
 use App\Application\PlatformWebhookSubscription\ReceiveYouTubeWebhook;
 use App\Application\PlatformWebhookSubscription\VerifyYouTubeWebhookSubscription;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
+use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTarget;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
 use App\Domain\Twitch\TwitchStreamRepositoryInterface;
@@ -24,12 +25,14 @@ use App\Infrastructure\Platform\Twitch\TwitchWebhookConfig;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookConfig;
 use App\Infrastructure\Platform\YouTube\YouTubeWebhookConfig;
 use DateTimeImmutable;
+use DateTimeZone;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Log\NullLogger;
+use RuntimeException;
 
 final class WebhookSecurityTest extends TestCase
 {
@@ -98,6 +101,7 @@ final class WebhookSecurityTest extends TestCase
         yield 'algorithm' => ['<feed/>', 'sha256=' . str_repeat('0', 64)];
         yield 'duplicate' => ['<feed/>', 'sha1=invalid, sha1=invalid'];
         yield 'tampered' => ['<feed/> ', 'sha1=' . hash_hmac('sha1', '<feed/>', 'youtube-secret')];
+        yield '不正XMLと不正署名' => ['<feed>', 'sha1=' . str_repeat('0', 40)];
     }
 
     #[DataProvider('youtubeSignatures')]
@@ -169,6 +173,52 @@ final class WebhookSecurityTest extends TestCase
         self::assertSame(200, $this->router->handle($this->youtubeRequest($body))->getStatusCode());
     }
 
+    /** @return iterable<string, array{int}> */
+    public static function invalidEntryPositions(): iterable
+    {
+        yield '先頭' => [0];
+        yield '途中' => [1];
+        yield '末尾' => [2];
+    }
+
+    #[DataProvider('invalidEntryPositions')]
+    public function testYoutubeSavesEveryValidEntryRegardlessOfTheInvalidDatePosition(int $position): void
+    {
+        $this->targets->expects(self::never())->method('save');
+        $saved = [];
+        $this->targets->expects(self::once())->method('saveAll')
+            ->willReturnCallback(static function (array $targets) use (&$saved): void {
+                $saved = $targets;
+            });
+        $entries = [
+            '<entry><yt:videoId>first-valid</yt:videoId><updated>2026-01-01T00:00:00Z</updated></entry>',
+            '<entry><yt:videoId>second-valid</yt:videoId><updated>2026-01-02T00:00:00Z</updated></entry>',
+        ];
+        array_splice($entries, $position, 0, [
+            '<entry><yt:videoId>invalid</yt:videoId><updated>not-a-date</updated></entry>',
+        ]);
+        $body = '<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015">'
+            . implode('', $entries) . '</feed>';
+
+        $response = $this->router->handle($this->youtubeRequest($body));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['first-valid', 'second-valid'], array_map(
+            static fn (PlatformVideoUpdateTarget $target): string => $target->getVideoId(),
+            $saved,
+        ));
+    }
+
+    public function testCastingRejectsWrongSignatureBeforeInspectingAnInvalidMovie(): void
+    {
+        $this->expectNoSideEffects();
+        $body = json_encode(['signature' => 'wrong', 'movie' => true], JSON_THROW_ON_ERROR);
+
+        $response = $this->router->handle(new ServerRequest('POST', '/api/webhooks/twitcasting', [], $body));
+
+        self::assertSame(403, $response->getStatusCode());
+    }
+
     /** @return iterable<string, array{string, int}> */
     public static function castingBodies(): iterable
     {
@@ -207,7 +257,7 @@ final class WebhookSecurityTest extends TestCase
         $payloads = [
             ['challenge' => ['array']],
             ['challenge' => 'ok', 'subscription' => 'text'],
-            ['challenge' => 'ok', 'subscription' => ['type' => 'unknown']],
+            ['challenge' => 'ok', 'subscription' => ['type' => null]],
             ['challenge' => 'ok', 'subscription' => ['type' => ['stream.online']]],
             ['subscription' => ['type' => 'stream.online', 'condition' => ['broadcaster_user_id' => 'user-1']]],
             ['subscription' => ['type' => 'stream.online'], 'event' => 'text'],
@@ -262,20 +312,22 @@ final class WebhookSecurityTest extends TestCase
         self::assertSame(403, $this->router->handle($request)->getStatusCode());
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, int}> */
     public static function replayTimestamps(): iterable
     {
-        $utc = new \DateTimeZone('UTC');
-        yield 'stale' => [(new DateTimeImmutable('-11 minutes', $utc))->format('Y-m-d\TH:i:s\Z')];
-        yield 'future' => [(new DateTimeImmutable('+1 day', $utc))->format('Y-m-d\TH:i:s\Z')];
-        yield 'invalid' => ['not-a-timestamp'];
-        yield 'relative' => ['tomorrow'];
+        yield '過去の許容範囲外' => ['-11 minutes', 403];
+        yield '未来の許容範囲外' => ['+11 minutes', 403];
+        yield '不正な日時形式' => ['not-a-timestamp', 400];
+        yield '絶対日時でない文字列' => ['tomorrow', 400];
     }
 
     #[DataProvider('replayTimestamps')]
-    public function testTwitchRejectsSignedMessagesOutsideTheTimeWindow(string $timestamp): void
+    public function testTwitchRejectsSignedMessagesOutsideTheTimeWindow(string $value, int $status): void
     {
         $this->expectNoSideEffects();
+        $timestamp = $status === 403
+            ? (new DateTimeImmutable($value, new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z')
+            : $value;
 
         $response = $this->router->handle($this->twitchRequest(
             $this->twitchChallengeBody(),
@@ -283,7 +335,69 @@ final class WebhookSecurityTest extends TestCase
             $timestamp,
         ));
 
-        self::assertSame(403, $response->getStatusCode());
+        self::assertSame($status, $response->getStatusCode());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function acceptedTimeOffsets(): iterable
+    {
+        yield '過去9分' => ['-9 minutes'];
+        yield '未来5分' => ['+5 minutes'];
+        yield '未来9分' => ['+9 minutes'];
+    }
+
+    #[DataProvider('acceptedTimeOffsets')]
+    public function testTwitchAcceptsSignedChallengesInsideTheDefaultTimeWindow(string $offset): void
+    {
+        $this->subscriptions->expects(self::once())->method('save');
+        $this->helix->expects(self::never())->method('findStreamsByUserIds');
+        $this->webhooks->expects(self::never())->method('registerWebhook');
+        $timestamp = (new DateTimeImmutable($offset, new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z');
+
+        $response = $this->router->handle($this->twitchRequest(
+            $this->twitchChallengeBody(),
+            'webhook_callback_verification',
+            $timestamp,
+        ));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('challenge-value', (string) $response->getBody());
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function unsupportedTwitchMessages(): iterable
+    {
+        $payload = [
+            'challenge' => 'challenge-value',
+            'subscription' => [
+                'id' => 'subscription-id',
+                'type' => 'future.event',
+                'version' => '1',
+                'status' => 'enabled',
+                'condition' => ['broadcaster_user_id' => 'user-1'],
+                'transport' => ['method' => 'webhook', 'callback' => 'https://callback.example/api/webhooks/twitch'],
+            ],
+            'event' => ['broadcaster_user_id' => 'user-1'],
+        ];
+        foreach (['future_message', 'notification', 'revocation', 'webhook_callback_verification'] as $type) {
+            $payload['subscription']['status'] = match ($type) {
+                'webhook_callback_verification' => 'webhook_callback_verification_pending',
+                'revocation' => 'authorization_revoked',
+                default => 'enabled',
+            };
+            yield $type => [json_encode($payload, JSON_THROW_ON_ERROR), $type];
+        }
+    }
+
+    #[DataProvider('unsupportedTwitchMessages')]
+    public function testTwitchAcknowledgesUnsupportedMessagesWithoutAnySideEffect(string $body, string $type): void
+    {
+        $this->expectNoSideEffects();
+
+        $response = $this->router->handle($this->twitchRequest($body, $type));
+
+        self::assertSame(204, $response->getStatusCode());
+        self::assertSame('', (string) $response->getBody());
     }
 
     public function testTwitchAcceptsAFreshSignedChallengeWithoutAnApiKey(): void
@@ -318,6 +432,63 @@ final class WebhookSecurityTest extends TestCase
         self::assertSame(204, $this->router->handle($retry)->getStatusCode());
     }
 
+    public function testTwitchRepeatsTheChallengeResponseWithoutSavingTheSubscriptionTwice(): void
+    {
+        $this->subscriptions->expects(self::once())->method('save');
+        $this->helix->expects(self::never())->method('findStreamsByUserIds');
+        $this->webhooks->expects(self::never())->method('registerWebhook');
+        $body = $this->twitchChallengeBody();
+        $request = $this->twitchRequest($body, 'webhook_callback_verification');
+
+        $first = $this->router->handle($request);
+        $second = $this->router->handle($request->withBody(\Nyholm\Psr7\Stream::create($body)));
+
+        self::assertSame(200, $first->getStatusCode());
+        self::assertSame(200, $second->getStatusCode());
+        self::assertSame('challenge-value', (string) $first->getBody());
+        self::assertSame('challenge-value', (string) $second->getBody());
+    }
+
+    public function testTwitchProcessesDifferentMessageIdsEvenWhenTheirBodiesAreIdentical(): void
+    {
+        $this->subscriptions->expects(self::exactly(2))->method('delete');
+        $this->subscriptions->expects(self::exactly(2))->method('save');
+        $this->webhooks->expects(self::exactly(2))->method('registerWebhook');
+        $body = '{"subscription":{"type":"stream.online","condition":{"broadcaster_user_id":"user-1"}}}';
+        $first = $this->twitchRequest($body, 'revocation', messageId: 'first-id');
+        $second = $this->twitchRequest($body, 'revocation', messageId: 'second-id');
+
+        self::assertSame(204, $this->router->handle($first)->getStatusCode());
+        self::assertSame(204, $this->router->handle($second)->getStatusCode());
+    }
+
+    public function testTwitchRetriesTheSameMessageAfterAnUnsuccessfulAttempt(): void
+    {
+        $attempts = 0;
+        $this->webhooks->expects(self::exactly(2))->method('registerWebhook')
+            ->willReturnCallback(static function () use (&$attempts): void {
+                $attempts++;
+                if ($attempts === 1) {
+                    throw new RuntimeException('登録の一時的な失敗');
+                }
+            });
+        $this->subscriptions->expects(self::exactly(2))->method('delete');
+        $this->subscriptions->expects(self::once())->method('save');
+        $body = '{"subscription":{"type":"stream.online","condition":{"broadcaster_user_id":"user-1"}}}';
+        $request = $this->twitchRequest($body, 'revocation');
+        try {
+            $failed = $this->router->handle($request);
+            self::assertGreaterThanOrEqual(500, $failed->getStatusCode(), '外部APIの失敗を成功扱いにしてはいけません');
+        } catch (RuntimeException $exception) {
+            self::assertSame('登録の一時的な失敗', $exception->getMessage());
+        }
+
+        $response = $this->router->handle($request->withBody(\Nyholm\Psr7\Stream::create($body)));
+
+        self::assertSame(204, $response->getStatusCode());
+        self::assertSame(2, $attempts);
+    }
+
     /** @return iterable<string, array{array<string, mixed>, int}> */
     public static function youtubeVerificationQueries(): iterable
     {
@@ -329,7 +500,7 @@ final class WebhookSecurityTest extends TestCase
         foreach ([null, '', ['verify-token'], true, 'wrong', '0e12345'] as $index => $value) {
             yield "token-$index" => [['hub_verify_token' => $value], 403];
         }
-        foreach (['0', '-1', '1.5', '1e3', ' 100', "100\n", '9223372036854775807', str_repeat('9', 1000)] as $index => $value) {
+        foreach (['0', '-1', '1.5', '1e3', ' 100', "100\n", '864001', '9223372036854775807', str_repeat('9', 1000)] as $index => $value) {
             yield "lease-$index" => [['hub_lease_seconds' => $value], 400];
         }
         $topics = [
@@ -361,6 +532,44 @@ final class WebhookSecurityTest extends TestCase
         self::assertSame($status, $this->router->handle($request)->getStatusCode());
     }
 
+    /** @return iterable<string, array{string}> */
+    public static function acceptedLeaseSeconds(): iterable
+    {
+        yield '最小値' => ['1'];
+        yield '上限の1秒前' => ['863999'];
+        yield '上限ちょうど' => ['864000'];
+    }
+
+    #[DataProvider('acceptedLeaseSeconds')]
+    public function testYoutubeAcceptsLeaseBoundariesAndSavesTheActualLease(string $lease): void
+    {
+        $saved = [];
+        $this->subscriptions->expects(self::once())->method('save')
+            ->willReturnCallback(static function (PlatformWebhookSubscription $subscription) use (&$saved): void {
+                $saved[] = $subscription;
+            });
+        $before = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $request = (new ServerRequest('GET', '/api/webhooks/youtube'))->withQueryParams([
+            'hub_mode' => 'subscribe',
+            'hub_topic' => 'https://www.youtube.com/feeds/videos.xml?channel_id=UC123',
+            'hub_challenge' => 'challenge-value',
+            'hub_lease_seconds' => $lease,
+            'hub_verify_token' => 'verify-token',
+        ]);
+
+        $response = $this->router->handle($request);
+        $after = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('challenge-value', (string) $response->getBody());
+        self::assertCount(1, $saved);
+        self::assertSame('UC123', $saved[0]->getPlatformUserId());
+        $expiresAt = $saved[0]->getExpiresAt();
+        self::assertNotNull($expiresAt);
+        self::assertGreaterThanOrEqual($before->getTimestamp() + (int) $lease, $expiresAt->getTimestamp());
+        self::assertLessThanOrEqual($after->getTimestamp() + (int) $lease, $expiresAt->getTimestamp());
+    }
+
     private function twitchChallengeBody(): string
     {
         return json_encode([
@@ -376,16 +585,20 @@ final class WebhookSecurityTest extends TestCase
         ], $body);
     }
 
-    private function twitchRequest(string $body, string $type, ?string $timestamp = null): ServerRequest
-    {
+    private function twitchRequest(
+        string $body,
+        string $type,
+        ?string $timestamp = null,
+        string $messageId = 'message-id',
+    ): ServerRequest {
         $timestamp ??= (new DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z');
         return new ServerRequest('POST', '/api/webhooks/twitch', [
-            'Twitch-Eventsub-Message-Id' => 'message-id',
+            'Twitch-Eventsub-Message-Id' => $messageId,
             'Twitch-Eventsub-Message-Timestamp' => $timestamp,
             'Twitch-Eventsub-Message-Type' => $type,
             'Twitch-Eventsub-Message-Signature' => 'sha256=' . hash_hmac(
                 'sha256',
-                'message-id' . $timestamp . $body,
+                $messageId . $timestamp . $body,
                 'eventsub-secret',
             ),
         ], $body);
