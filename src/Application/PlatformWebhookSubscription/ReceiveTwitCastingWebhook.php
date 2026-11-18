@@ -46,10 +46,14 @@ final class ReceiveTwitCastingWebhook
 
         try {
             $response = json_decode($rawBody, true, flags: JSON_THROW_ON_ERROR);
-        } catch (JsonException $e) {
+        } catch (JsonException) {
             $this->logger->warning('[TwitCasting Webhook] JSON以外のレスポンスを受信');
 
-            throw new RuntimeException('TwitCastingのWebhookをJSONとして解析できませんでした', previous: $e);
+            return Response::text('', 400);
+        }
+
+        if (!is_array($response) || array_is_list($response)) {
+            return Response::text('', 400);
         }
 
 
@@ -87,8 +91,15 @@ final class ReceiveTwitCastingWebhook
 
         // ツイキャスのWebhookは直接情報を組み立てられるので、ムービーを保存まで行う
         $now = new DateTimeImmutable();
-        if (isset($response['movie'])) {
-            $movie = TwitCastingApiResponseMapper::mapToMovie($response['movie']);
+        if (array_key_exists('movie', $response)) {
+            if (!is_array($response['movie']) || array_is_list($response['movie'])) {
+                return Response::text('', 400);
+            }
+            try {
+                $movie = TwitCastingApiResponseMapper::mapToMovie($response['movie']);
+            } catch (RuntimeException | \TypeError | \DateMalformedStringException) {
+                return Response::text('', 400);
+            }
 
             $this->logger->info(
                 'Webhook動画更新を受信',

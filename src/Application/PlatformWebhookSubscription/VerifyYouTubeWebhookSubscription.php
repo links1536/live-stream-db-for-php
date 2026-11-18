@@ -71,6 +71,7 @@ final class VerifyYouTubeWebhookSubscription
             $leaseSeconds === ''
             || !ctype_digit($leaseSeconds)
             || (int)$leaseSeconds <= 0
+            || (int)$leaseSeconds > 864000
         ) {
             $this->logger->warning(
                 'WebSub検証リクエストのlease_secondsが不正です',

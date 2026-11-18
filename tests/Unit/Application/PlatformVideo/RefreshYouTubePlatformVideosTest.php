@@ -13,9 +13,11 @@ use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInte
 use App\Infrastructure\Platform\YouTube\YouTubeDataApiClientInterface;
 use App\Infrastructure\Platform\YouTube\YouTubeVideo;
 use DateTimeImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use RuntimeException;
 
 final class RefreshYouTubePlatformVideosTest extends TestCase
 {
@@ -166,7 +168,7 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         ))->execute();
     }
 
-    public function testSavesReceivedVideosAndCompletesOnlyReceivedUpdateTargets(): void
+    public function testSavesReceivedVideosAndCompletesAllSuccessfullyProcessedUpdateTargets(): void
     {
         $platformUserRepository = $this->createPlatformUserRepository(['channel-1', 'channel-2']);
         $platformVideoRepository = $this->createMock(YouTubeVideoRepositoryInterface::class);
@@ -185,7 +187,7 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
         $updateTargetRepository->method('findIdsByPlatformId')->willReturn(['video-update', 'video-missing']);
         $updateTargetRepository->expects(self::once())
             ->method('deleteAllByPlatformIdAndVideoIds')
-            ->with(PlatformId::YouTube, ['video-registered', 'video-update']);
+            ->with(PlatformId::YouTube, ['video-registered', 'video-update', 'video-missing']);
 
         $apiClient = $this->createMock(YouTubeDataApiClientInterface::class);
         $apiClient->expects(self::once())
@@ -269,6 +271,73 @@ final class RefreshYouTubePlatformVideosTest extends TestCase
 
         self::assertCount(1, $savedVideos);
         self::assertSame('video-registered', $savedVideos[0]->getId());
+    }
+
+    public function testFailedBatchKeepsItsTargetsAndContinuesWithTheNextBatch(): void
+    {
+        $ids = array_map(static fn (int $id): string => 'video-' . $id, range(1, 51));
+        $videos = $this->createMock(YouTubeVideoRepositoryInterface::class);
+        $videos->method('findIds')->willReturn([]);
+        $videos->expects(self::once())->method('saveAll')->with([]);
+        $videos->expects(self::once())->method('deleteByVideoIds')->with(['video-51']);
+        $targets = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
+        $targets->method('findIdsByPlatformId')->willReturn($ids);
+        $targets->expects(self::once())->method('deleteAllByPlatformIdAndVideoIds')
+            ->with(PlatformId::YouTube, ['video-51']);
+        $requests = [];
+        $api = $this->createMock(YouTubeDataApiClientInterface::class);
+        $api->expects(self::exactly(2))->method('findVideosByIds')
+            ->willReturnCallback(static function (array $requestedIds) use (&$requests): array {
+                $requests[] = $requestedIds;
+                if (count($requests) === 1) {
+                    throw new RuntimeException('取得失敗');
+                }
+                return [];
+            });
+
+        $result = (new RefreshYouTubePlatformVideos(
+            $this->createPlatformUserRepository([]),
+            $videos,
+            $targets,
+            $api,
+            new NullLogger(),
+        ))->execute();
+
+        self::assertFalse($result);
+        self::assertSame([array_slice($ids, 0, 50), ['video-51']], $requests);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function failedPersistenceOperations(): iterable
+    {
+        yield '既存動画の削除失敗' => ['deleteByVideoIds'];
+        yield '取得動画の保存失敗' => ['saveAll'];
+    }
+
+    #[DataProvider('failedPersistenceOperations')]
+    public function testPersistenceFailureNeverConsumesUpdateTargets(string $failedOperation): void
+    {
+        $videos = $this->createMock(YouTubeVideoRepositoryInterface::class);
+        $videos->method('findIds')->willReturn([]);
+        $videos->method($failedOperation)->willThrowException(new RuntimeException('永続化失敗'));
+        $targets = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
+        $targets->method('findIdsByPlatformId')->willReturn(['video-found', 'video-missing']);
+        $targets->expects(self::never())->method('deleteAllByPlatformIdAndVideoIds');
+        $api = $this->createMock(YouTubeDataApiClientInterface::class);
+        $api->method('findVideosByIds')->willReturn([
+            'video-found' => $this->createVideo('video-found', 'channel-1'),
+        ]);
+        $refresh = new RefreshYouTubePlatformVideos(
+            $this->createPlatformUserRepository(['channel-1']),
+            $videos,
+            $targets,
+            $api,
+            new NullLogger(),
+        );
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('永続化失敗');
+        $refresh->execute();
     }
 
     /**

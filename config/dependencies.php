@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use function DI\autowire;
-use function DI\factory;
-
 use App\Http\ApiKeyAuthentication;
 use App\Http\Router;
 use App\Infrastructure\Database\Connection;
@@ -59,6 +56,9 @@ use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInte
 use App\Infrastructure\Persistence\PlatformVideoUpdateTargetRepository;
 use App\Application\Schedule\ScheduleQueryServiceInterface;
 use App\Infrastructure\Persistence\ScheduleQueryService;
+
+use function DI\autowire;
+use function DI\factory;
 
 $getRequiredEnv = static function (string $name): string {
     $value = getenv($name);
@@ -274,6 +274,10 @@ return [
 
     TwitchVideoRepositoryInterface::class => autowire(
         TwitchVideoRepository::class,
+    ),
+
+    \App\Domain\Twitch\ProcessedTwitchWebhookMessageRepositoryInterface::class => autowire(
+        \App\Infrastructure\Persistence\ProcessedTwitchWebhookMessageRepository::class,
     ),
 
     PlatformWebhookSubscriptionRepositoryInterface::class => autowire(

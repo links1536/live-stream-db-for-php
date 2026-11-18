@@ -76,7 +76,7 @@ final class TwitchVideoRepository implements TwitchVideoRepositoryInterface
         $pdo = $this->connection->getConnection();
         $stmt = $pdo->prepare(
             'DELETE FROM twitch_videos
-            WHERE DATE_ADD(created_at, INTERVAL duration SECOND) <= :expired_before',
+            WHERE DATE_ADD(created_at, INTERVAL duration SECOND) < :expired_before',
         );
 
         $stmt->execute([

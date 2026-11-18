@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Application\PlatformWebhookSubscription;
 
 use App\Application\PlatformWebhookSubscription\ReceiveTwitchEventSubWebhook;
+use Tests\Support\InMemoryProcessedTwitchWebhookMessages;
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscription;
 use App\Domain\Twitch\TwitchStreamRepositoryInterface;
@@ -23,6 +24,7 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
 {
     public function testRespondsWithChallengeAfterVerifyingSignature(): void
     {
+        $messageTimestamp = (new DateTimeImmutable())->format('Y-m-d\TH:i:sP');
         $rawBody = json_encode([
             'challenge' => 'challenge-value',
             'subscription' => [
@@ -45,9 +47,9 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
         $response = $this->createReceiver(subscriptionRepository: $subscriptionRepository)->execute(
             $rawBody,
             'message-id',
-            '2026-10-03T00:00:00Z',
+            $messageTimestamp,
             'webhook_callback_verification',
-            $this->createSignature('message-id', '2026-10-03T00:00:00Z', $rawBody),
+            $this->createSignature('message-id', $messageTimestamp, $rawBody),
         );
 
         self::assertSame(200, $response->getStatusCode());
@@ -56,10 +58,11 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
 
     public function testRejectsInvalidSignature(): void
     {
+        $messageTimestamp = (new DateTimeImmutable())->format('Y-m-d\TH:i:sP');
         $response = $this->createReceiver()->execute(
             '{"challenge":"challenge-value"}',
             'message-id',
-            '2026-10-03T00:00:00Z',
+            $messageTimestamp,
             'webhook_callback_verification',
             'sha256=invalid',
         );
@@ -69,6 +72,7 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
 
     public function testSavesStreamFromVerifiedOnlineNotification(): void
     {
+        $messageTimestamp = (new DateTimeImmutable())->format('Y-m-d\TH:i:sP');
         $apiClient = $this->createMock(TwitchHelixApiClientInterface::class);
         $apiClient->expects(self::once())
             ->method('findStreamsByUserIds')
@@ -94,9 +98,9 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
         $response = $this->createReceiver($apiClient, $repository)->execute(
             $rawBody,
             'message-id',
-            '2026-10-03T00:00:00Z',
+            $messageTimestamp,
             'notification',
-            $this->createSignature('message-id', '2026-10-03T00:00:00Z', $rawBody),
+            $this->createSignature('message-id', $messageTimestamp, $rawBody),
         );
 
         self::assertSame(204, $response->getStatusCode());
@@ -104,6 +108,7 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
 
     public function testReplacesSavedStreamWithArchiveFromVerifiedOfflineNotification(): void
     {
+        $messageTimestamp = (new DateTimeImmutable())->format('Y-m-d\TH:i:sP');
         $apiClient = $this->createMock(TwitchHelixApiClientInterface::class);
         $repository = $this->createMock(TwitchStreamRepositoryInterface::class);
         $repository->expects(self::once())
@@ -117,9 +122,9 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
         )->execute(
             $rawBody,
             'message-id',
-            '2026-10-03T01:00:00Z',
+            $messageTimestamp,
             'notification',
-            $this->createSignature('message-id', '2026-10-03T01:00:00Z', $rawBody),
+            $this->createSignature('message-id', $messageTimestamp, $rawBody),
         );
 
         self::assertSame(204, $response->getStatusCode());
@@ -137,6 +142,7 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
 
     private function assertRevocationHandling(bool $fail): void
     {
+        $messageTimestamp = (new DateTimeImmutable())->format('Y-m-d\TH:i:sP');
         $deleted = false;
         $registered = false;
         $repository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
@@ -171,9 +177,9 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
         $response = $this->createReceiver(subscriptionRepository: $repository, webhookClient: $client)->execute(
             $rawBody,
             'message-id',
-            '2026-10-03T00:00:00Z',
+            $messageTimestamp,
             'revocation',
-            $this->createSignature('message-id', '2026-10-03T00:00:00Z', $rawBody),
+            $this->createSignature('message-id', $messageTimestamp, $rawBody),
         );
 
         self::assertSame(204, $response->getStatusCode());
@@ -195,6 +201,7 @@ final class ReceiveTwitchEventSubWebhookTest extends TestCase
             $repository ?? $this->createMock(TwitchStreamRepositoryInterface::class),
             $subscriptionRepository ?? $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class),
             new NullLogger(),
+            new InMemoryProcessedTwitchWebhookMessages(),
         );
     }
 
