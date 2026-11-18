@@ -1,4 +1,8 @@
-# LiveStreamDb
+# live-stream-db for PHP
+
+[live-stream-db](https://github.com/links1536/live-stream-db) 
+
+Cloudflare Workersの無料プランでの運用はCPU実行時間や実行回数の壁が厳しかったため、PHPへ移植したものとなります
 
 ## ドキュメント
 
