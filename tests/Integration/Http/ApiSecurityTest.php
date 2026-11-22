@@ -32,23 +32,25 @@ final class ApiSecurityTest extends TestCase
     public static function unauthorizedRequests(): iterable
     {
         // HTTPテストでは、PHPに到達するメソッドを検証する。
-        foreach (ApiSecurityUnitTest::unauthorizedRequests() as $name => [$method, $path, $query]) {
+        foreach (ApiSecurityUnitTest::unauthorizedRequests() as $name => [$method, $path, $body]) {
             if ($method === 'TRACE') {
                 continue;
             }
-            yield $name => [$method, $path, $query];
+            yield $name => [$method, $path, $body];
         }
     }
 
     #[DataProvider('unauthorizedRequests')]
-    public function testAuthenticationCannotBeBypassedOverHttp(string $method, string $path, string $query): void
+    public function testAuthenticationCannotBeBypassedOverHttp(string $method, string $path, string $body): void
     {
-        $query = str_replace('test-key', rawurlencode($this->apiKey), $query);
-        $response = $this->request($method, $path . '?' . $query, 'key=' . $this->apiKey, [
+        // 正しいキーはボディ以外（クエリ・ヘッダー）にだけ置く。
+        $body = str_replace('test-key', rawurlencode($this->apiKey), $body);
+        $response = $this->request($method, $path . '?' . http_build_query(['key' => $this->apiKey]), $body, [
+            'Content-Type: application/x-www-form-urlencoded',
             'Authorization: Bearer ' . $this->apiKey,
             'X-Api-Key: ' . $this->apiKey,
             'Origin: https://allowed.example',
-            'X-HTTP-Method-Override: GET',
+            'X-HTTP-Method-Override: POST',
         ]);
 
         self::assertSame(404, $response['status']);
@@ -59,16 +61,35 @@ final class ApiSecurityTest extends TestCase
         self::assertArrayNotHasKey('access-control-allow-methods', $response['headers']);
     }
 
-    public function testAuthenticatedPreflightUsesTheActualHttpEntrypoint(): void
+    public function testPreflightIsNotFoundEvenWithQueryKey(): void
     {
+        // プリフライトにはボディが無いため認証できず、常に404となる。
         $response = $this->request('OPTIONS', '/api/schedules?' . http_build_query(['key' => $this->apiKey]), '', [
             'Origin: https://allowed.example',
-            'Access-Control-Request-Method: GET',
+            'Access-Control-Request-Method: POST',
         ]);
 
-        self::assertSame(204, $response['status']);
-        self::assertSame('https://allowed.example', $response['headers']['access-control-allow-origin'] ?? null);
-        self::assertSame('GET, OPTIONS', $response['headers']['access-control-allow-methods'] ?? null);
+        self::assertSame(404, $response['status']);
+        self::assertSame('{"error":"Not Found"}', $response['body']);
+        self::assertArrayNotHasKey('access-control-allow-methods', $response['headers']);
+    }
+
+    public function testLegacyGetWithQueryKeyIsNotFound(): void
+    {
+        $response = $this->request('GET', '/api/schedules?' . http_build_query(['key' => $this->apiKey]));
+
+        self::assertSame(404, $response['status']);
+        self::assertSame('{"error":"Not Found"}', $response['body']);
+    }
+
+    public function testPostWithBodyKeyUsesTheActualHttpEntrypoint(): void
+    {
+        $response = $this->request('POST', '/api/schedules', http_build_query(['key' => $this->apiKey]), [
+            'Content-Type: application/x-www-form-urlencoded',
+        ]);
+
+        self::assertSame(200, $response['status']);
+        self::assertIsArray(json_decode($response['body'], true, flags: JSON_THROW_ON_ERROR)['all_schedules']);
     }
 
     /** @return iterable<string, array{string}> */
@@ -111,7 +132,7 @@ final class ApiSecurityTest extends TestCase
             'Origin: ' . $origin,
         ]);
 
-        self::assertSame(405, $response['status']);
+        self::assertSame(404, $response['status']);
         self::assertArrayNotHasKey('access-control-allow-origin', $response['headers']);
     }
 
@@ -136,7 +157,7 @@ final class ApiSecurityTest extends TestCase
                     VALUES (?, ?, ?, ?, ?, 0, UTC_TIMESTAMP())',
                 )->execute([$id, $id, $title, '', 'public']);
             }
-            $response = $this->request('GET', $this->agencyPath($prefix . '-a'));
+            $response = $this->requestSchedules($this->agencyPath($prefix . '-a'));
             self::assertSame(200, $response['status']);
             self::assertStringStartsWith('application/json', $response['headers']['content-type'] ?? '');
             $schedules = json_decode($response['body'], true, flags: JSON_THROW_ON_ERROR)['all_schedules'];
@@ -145,7 +166,7 @@ final class ApiSecurityTest extends TestCase
             self::assertSame($title, $schedules[0]['title']);
 
             foreach (["' OR 1=1 --", "x'; DELETE FROM talents; --", "' UNION SELECT NULL --", $prefix . '%'] as $id) {
-                $response = $this->request('GET', $this->agencyPath($id));
+                $response = $this->requestSchedules($this->agencyPath($id));
                 self::assertSame(200, $response['status']);
                 self::assertSame([], json_decode($response['body'], true, flags: JSON_THROW_ON_ERROR)['all_schedules']);
             }
@@ -292,7 +313,17 @@ final class ApiSecurityTest extends TestCase
 
     private function agencyPath(string $id): string
     {
-        return '/api/agencies/' . rawurlencode($id) . '/schedules?' . http_build_query(['key' => $this->apiKey]);
+        return '/api/agencies/' . rawurlencode($id) . '/schedules';
+    }
+
+    /**
+     * @return array{status: int, body: string, headers: array<string, string>}
+     */
+    private function requestSchedules(string $path): array
+    {
+        return $this->request('POST', $path, http_build_query(['key' => $this->apiKey]), [
+            'Content-Type: application/x-www-form-urlencoded',
+        ]);
     }
 
     private function connection(): PDO

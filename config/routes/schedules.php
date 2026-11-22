@@ -6,7 +6,7 @@ use App\Http\Controller\ScheduleController;
 
 return [
     [
-        'method' => 'GET',
+        'method' => 'POST',
         'path' => '/api/schedules',
         'handler' => [
             ScheduleController::class,
@@ -14,7 +14,7 @@ return [
         ],
     ],
     [
-        'method' => 'GET',
+        'method' => 'POST',
         'path' => '/api/agencies/{agencyId}/schedules',
         'handler' => [
             ScheduleController::class,

@@ -23,7 +23,8 @@ final class ApiKeyAuthentication
             return true;
         }
 
-        $key = $request->getQueryParams()['key'] ?? null;
+        $body = $request->getParsedBody();
+        $key = is_array($body) ? ($body['key'] ?? null) : null;
 
         return $this->key !== ''
             && is_string($key)

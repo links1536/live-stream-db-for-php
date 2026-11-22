@@ -19,7 +19,7 @@ final class ApiSecurityTest extends TestCase
     /** @return iterable<string, array{string, string, string}> */
     public static function unauthorizedRequests(): iterable
     {
-        $queries = [
+        $bodies = [
             'missing' => '',
             'empty' => 'key=',
             'array' => 'key[]=test-key',
@@ -33,26 +33,27 @@ final class ApiSecurityTest extends TestCase
         ];
         foreach (['/api', '/api/schedules', '/api/agencies/example/schedules', '/api/unknown'] as $path) {
             foreach (['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'TRACE'] as $method) {
-                foreach ($queries as $name => $query) {
-                    yield "$method $path $name" => [$method, $path, $query];
+                foreach ($bodies as $name => $body) {
+                    yield "$method $path $name" => [$method, $path, $body];
                 }
             }
         }
     }
 
     #[DataProvider('unauthorizedRequests')]
-    public function testUnauthorizedRequestsNeverResolveControllers(string $method, string $path, string $query): void
+    public function testUnauthorizedRequestsNeverResolveControllers(string $method, string $path, string $body): void
     {
         $container = $this->createMock(ContainerInterface::class);
         $container->expects(self::never())->method('get');
         $router = $this->createRouter($container);
-        parse_str($query, $parameters);
+        parse_str($body, $parameters);
+        // 正しいキーはボディ以外（クエリ・ヘッダー）にだけ置き、認証に使われないことを確認する。
         $request = (new ServerRequest($method, $path, [
             'Authorization' => 'Bearer test-key',
             'X-Api-Key' => 'test-key',
             'Origin' => 'https://allowed.example',
-            'X-HTTP-Method-Override' => 'GET',
-        ], 'key=test-key'))->withQueryParams($parameters)->withParsedBody(['key' => 'test-key']);
+            'X-HTTP-Method-Override' => 'POST',
+        ], $body))->withQueryParams(['key' => 'test-key'])->withParsedBody($parameters);
 
         $response = $router->handle($request);
 
@@ -79,8 +80,8 @@ final class ApiSecurityTest extends TestCase
         $controller = new ScheduleController(new GetSchedules($queryService));
         $container = $this->createMock(ContainerInterface::class);
         $container->expects(self::once())->method('get')->with(ScheduleController::class)->willReturn($controller);
-        $request = (new ServerRequest('GET', '/api/agencies/' . rawurlencode($agencyId) . '/schedules'))
-            ->withQueryParams(['key' => 'test-key']);
+        $request = (new ServerRequest('POST', '/api/agencies/' . rawurlencode($agencyId) . '/schedules'))
+            ->withParsedBody(['key' => 'test-key']);
 
         $response = $this->createRouter($container)->handle($request);
 
@@ -96,7 +97,7 @@ final class ApiSecurityTest extends TestCase
             ->willReturn([['video_id' => 'video-1', 'title' => $title]]);
         $container = $this->createMock(ContainerInterface::class);
         $container->method('get')->willReturn(new ScheduleController(new GetSchedules($queryService)));
-        $request = (new ServerRequest('GET', '/api/schedules'))->withQueryParams(['key' => 'test-key']);
+        $request = (new ServerRequest('POST', '/api/schedules'))->withParsedBody(['key' => 'test-key']);
 
         $response = $this->createRouter($container)->handle($request);
 
@@ -109,12 +110,34 @@ final class ApiSecurityTest extends TestCase
     {
         $container = $this->createMock(ContainerInterface::class);
         $container->expects(self::never())->method('get');
-        $request = (new ServerRequest('GET', '/api/schedules'))->withQueryParams(['key' => '0e987654321']);
+        $request = (new ServerRequest('POST', '/api/schedules'))->withParsedBody(['key' => '0e987654321']);
 
         $response = $this->createRouter($container, '0e123456789')->handle($request);
 
         self::assertSame(404, $response->getStatusCode());
         self::assertSame('{"error":"Not Found"}', (string) $response->getBody());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function schedulePaths(): iterable
+    {
+        foreach (['/api/schedules', '/api/agencies/example/schedules'] as $path) {
+            yield $path => [$path];
+        }
+    }
+
+    #[DataProvider('schedulePaths')]
+    public function testLegacyGetWithQueryKeyIsNotFound(string $path): void
+    {
+        $container = $this->createMock(ContainerInterface::class);
+        $container->expects(self::never())->method('get');
+        $request = (new ServerRequest('GET', $path))->withQueryParams(['key' => 'test-key']);
+
+        $response = $this->createRouter($container)->handle($request);
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertSame('{"error":"Not Found"}', (string) $response->getBody());
+        self::assertFalse($response->hasHeader('Allow'));
     }
 
     private function createRouter(ContainerInterface $container, string $key = 'test-key'): Router

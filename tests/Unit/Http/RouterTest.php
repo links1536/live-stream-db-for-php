@@ -20,7 +20,7 @@ final class RouterTest extends TestCase
         $container = $this->createMock(ContainerInterface::class);
         $container->expects(self::never())->method('get');
         $router = new Router($container, new ApiKeyAuthentication('test-key'));
-        $router->add('GET', '/api/schedules', [self::class, 'unusedAction']);
+        $router->add('POST', '/api/schedules', [self::class, 'unusedAction']);
 
         foreach (['GET', 'POST', 'OPTIONS'] as $method) {
             $response = $router->handle(new ServerRequest($method, '/api/schedules'));
@@ -42,10 +42,10 @@ final class RouterTest extends TestCase
         $container = $this->createMock(ContainerInterface::class);
         $container->expects(self::exactly(2))->method('get')->willReturn($controller);
         $router = new Router($container, new ApiKeyAuthentication('test-key'));
-        $router->add('GET', '/api/schedules', [$controller::class, 'index']);
+        $router->add('POST', '/api/schedules', [$controller::class, 'index']);
         $router->add('POST', '/api/webhooks/twitch', [$controller::class, 'index']);
 
-        $request = (new ServerRequest('GET', '/api/schedules'))->withQueryParams(['key' => 'test-key']);
+        $request = (new ServerRequest('POST', '/api/schedules'))->withParsedBody(['key' => 'test-key']);
         self::assertSame(200, $router->handle($request)->getStatusCode());
         self::assertSame(200, $router->handle(new ServerRequest('POST', '/api/webhooks/twitch'))->getStatusCode());
     }

@@ -15,29 +15,35 @@ final class ApiKeyAuthenticationTest extends TestCase
         $authentication = new ApiKeyAuthentication('test-key');
 
         foreach (['GET', 'POST', 'HEAD', 'OPTIONS'] as $method) {
-            foreach ([[], ['key' => ''], ['key' => 'wrong'], ['key' => ['test-key']], ['key' => 123]] as $query) {
-                $request = (new ServerRequest($method, '/api/schedules'))->withQueryParams($query);
+            foreach ([null, [], ['key' => ''], ['key' => 'wrong'], ['key' => ['test-key']], ['key' => 123]] as $body) {
+                $request = (new ServerRequest($method, '/api/schedules'))->withParsedBody($body);
                 self::assertFalse($authentication->isAllowed($request));
             }
         }
     }
 
-    public function testAcceptsOnlyTheMatchingQueryKey(): void
+    public function testAcceptsOnlyTheMatchingBodyKey(): void
     {
         $authentication = new ApiKeyAuthentication('test-key');
-        $request = (new ServerRequest('GET', '/api/schedules'))
-            ->withQueryParams(['key' => 'test-key', 'other' => 'value']);
+        $request = (new ServerRequest('POST', '/api/schedules'))
+            ->withParsedBody(['key' => 'test-key', 'other' => 'value']);
 
         self::assertTrue($authentication->isAllowed($request));
         self::assertFalse($authentication->isAllowed(
-            (new ServerRequest('GET', '/api/schedules'))->withHeader('Authorization', 'test-key'),
+            (new ServerRequest('POST', '/api/schedules'))->withHeader('Authorization', 'test-key'),
+        ));
+        self::assertFalse($authentication->isAllowed(
+            (new ServerRequest('POST', '/api/schedules'))->withQueryParams(['key' => 'test-key']),
+        ));
+        self::assertFalse($authentication->isAllowed(
+            (new ServerRequest('GET', '/api/schedules'))->withQueryParams(['key' => 'test-key']),
         ));
     }
 
     public function testEmptyConfiguredKeyNeverAllowsProtectedRequests(): void
     {
         $authentication = new ApiKeyAuthentication('');
-        $request = (new ServerRequest('GET', '/api/schedules'))->withQueryParams(['key' => '']);
+        $request = (new ServerRequest('POST', '/api/schedules'))->withParsedBody(['key' => '']);
 
         self::assertFalse($authentication->isAllowed($request));
     }

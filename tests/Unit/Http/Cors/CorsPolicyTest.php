@@ -94,7 +94,7 @@ final class CorsPolicyTest extends TestCase
         self::assertNotNull($response);
         self::assertSame(204, $response->getStatusCode());
         self::assertSame(
-            'GET, OPTIONS',
+            'POST, OPTIONS',
             $response->getHeaderLine('Access-Control-Allow-Methods'),
         );
         self::assertSame(
