@@ -64,7 +64,7 @@ curl -i http://127.0.0.1:4865/api/schedules
 docker compose logs --tail=100 php nginx
 ```
 
-キーなしのAPIは`404`と`{"error":"Not Found"}`が期待値。公開HTTPS URLでも同じ確認を行い、続いて安全なAPIクライアントから正しい`key`を指定して`200`のJSONを確認する。
+キーなしのAPIは`404`と`{"error":"Not Found"}`が期待値。公開HTTPS URLでも同じ確認を行い、続いて安全なAPIクライアントから`POST`でボディに正しい`key`を指定して`200`のJSONを確認する。
 
 ログの保存期間とローテーションはDockerのログ設定・ホスト側の運用で管理する。アクセスログには監査用のクエリが含まれるため、閲覧権限を制限する。
 

@@ -145,7 +145,7 @@ php bin/console twitch:platform-videos:update
 
 ## Webhookと本アプリのAPI認証
 
-`/api`と`/api/*`は`API_ACCESS_KEY`と一致するクエリの`key`で認証する。`/api/webhooks/*`はこのAPIキー認証の対象外で、各サービスの検証を使う。callback URLに本アプリのAPIキーを追加する必要はない。
+`/api`と`/api/*`は`API_ACCESS_KEY`と一致するPOSTボディの`key`で認証する。`/api/webhooks/*`はこのAPIキー認証の対象外で、各サービスの検証を使う。callback URLに本アプリのAPIキーを追加する必要はない。
 
 キーの未設定・空・不一致・配列指定は`404`と`{"error":"Not Found"}`になる。APIキーの確認とWebhookの署名確認は別々に行う。詳細は[API一覧](../仕様/API一覧.md)を参照する。
 

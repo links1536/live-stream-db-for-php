@@ -4,23 +4,31 @@
 
 ## APIキー認証
 
-`/api`と`/api/*`は、環境変数`API_ACCESS_KEY`と一致するクエリパラメータ`key`が必要となる。`/api/webhooks/*`は対象外とし、各サービスの検証を使用する。`/api/webhooks`や似た名前のパスへ例外を拡張しない。
+`/api`と`/api/*`は、環境変数`API_ACCESS_KEY`と一致するリクエストボディの`key`（`application/x-www-form-urlencoded`）が必要となる。クエリの`key`は認証に使用しない。`/api/webhooks/*`は対象外とし、各サービスの検証を使用する。`/api/webhooks`や似た名前のパスへ例外を拡張しない。
 
 ```text
-GET /api/schedules?key=<API_ACCESS_KEY>
-GET /api/agencies/{agencyId}/schedules?key=<API_ACCESS_KEY>
+POST /api/schedules
+POST /api/agencies/{agencyId}/schedules
+Content-Type: application/x-www-form-urlencoded
+
+key=<API_ACCESS_KEY>
 ```
 
-設定値が未設定・空、受信キーが未指定・空・不一致・配列形式の場合は、`404`と`{"error":"Not Found"}`を返す。OPTIONSを含む全HTTPメソッドで、コントローラー実行・405応答・CORSプリフライト応答より先に判定する。
+設定値が未設定・空、受信キーが未指定・空・不一致・配列形式の場合は、`404`と`{"error":"Not Found"}`を返す。OPTIONSを含む全HTTPメソッドで、コントローラー実行・405応答・CORSプリフライト応答より先に判定する。プリフライトにはボディが無いため常に認証失敗となり、ブラウザーから直接呼び出す用途には対応しない。
 
-Cloudflare Pages Functionがサーバー側で保存したキーを付与する運用を想定する。設定と運用上の注意は[README](../../README.md)を参照する。
+### 設定と運用上の注意
+
+- `.env.template`を参考に`.env`を用意し、`API_ACCESS_KEY`を設定する。Docker Composeの環境変数を変更した場合はPHPコンテナを再作成して反映する。
+- Cloudflare Pages Functionから生のAPIを呼び出す際に、Function側の環境変数に保存したキーをPOSTのボディへ付与する運用を想定する。
+- Functionでは受信した`key`をそのまま転送せず、保存したキーで上書きする。ブラウザー向けのURLにキーを付ける必要はない。
+- キーはボディで送るため、アクセスログに記録されるリクエストURLにはキーが含まれない。
 
 ## エンドポイント
 
 | メソッド | パス | 用途 | APIキー |
 | --- | --- | --- | --- |
-| GET | `/api/schedules` | 全体の動画・配信スケジュール | 必須 |
-| GET | `/api/agencies/{agencyId}/schedules` | 指定事務所の所属タレントのスケジュール | 必須 |
+| POST | `/api/schedules` | 全体の動画・配信スケジュール | 必須 |
+| POST | `/api/agencies/{agencyId}/schedules` | 指定事務所の所属タレントのスケジュール | 必須 |
 | GET | `/api/webhooks/youtube` | YouTube WebSubの購読検証 | 対象外 |
 | POST | `/api/webhooks/youtube` | YouTubeの動画公開・待機所作成等の通知 | 対象外 |
 | POST | `/api/webhooks/twitch` | Twitch EventSubの購読検証・配信開始終了・購読解除通知 | 対象外 |
@@ -150,10 +158,10 @@ POST通知の検証順序と、署名正常・形式正常の未対応メッセ�
 | 未定義パス | `404`、`{"error":"Not Found"}` |
 | 認証通過後、既知パスの未対応メソッド | `405`、`{"error":"Method Not Allowed"}`、`Allow`ヘッダー |
 | HTTP入口まで伝播した未処理例外 | `500`、`{"error":"Internal Server Error"}` |
-| 認証通過後、許可OriginからAPI配下へのOPTIONS | `204`、CORSプリフライト応答 |
+| API配下へのOPTIONS（プリフライト） | ボディにキーが無いため`404`、`{"error":"Not Found"}` |
 
-現行Routerは末尾スラッシュを許容する。`CORS_ALLOWED_ORIGINS`はカンマ区切りのOrigin一覧で、許可Originに`Access-Control-Allow-Origin`と`Vary: Origin`を付ける。プリフライトでは`GET, OPTIONS`、許可ヘッダー`Content-Type, Authorization`、Max-Age `86400`を返す。Authorizationヘッダーが許可されていてもAPIキーの認証場所はクエリの`key`である。
+現行Routerは末尾スラッシュを許容する。`CORS_ALLOWED_ORIGINS`はカンマ区切りのOrigin一覧で、許可Originに`Access-Control-Allow-Origin`と`Vary: Origin`を付ける。プリフライト応答の定義は`POST, OPTIONS`、許可ヘッダー`Content-Type, Authorization`、Max-Age `86400`だが、認証が先に失敗するため現行では返らない。APIキーの認証場所はリクエストボディの`key`である。
 
-未許可OriginにCORS許可ヘッダーは付かないが、CORSをAPIキー認証の代わりにはしない。現行実装は未許可Originだけを理由に通常GETの処理を拒否しない。
+未許可OriginにCORS許可ヘッダーは付かないが、CORSをAPIキー認証の代わりにはしない。現行実装は未許可Originだけを理由に通常POSTの処理を拒否しない。
 
 実装の照合先は`config/routes`、`public/index.php`、`src/Http`、`src/Infrastructure/Persistence/ScheduleQueryService.php`、`src/Application/PlatformWebhookSubscription`。
