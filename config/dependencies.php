@@ -51,6 +51,8 @@ use App\Domain\Twitch\TwitchStreamRepositoryInterface;
 use App\Infrastructure\Persistence\TwitchStreamRepository;
 use App\Domain\Twitch\TwitchVideoRepositoryInterface;
 use App\Infrastructure\Persistence\TwitchVideoRepository;
+use App\Domain\Twitch\ProcessedTwitchWebhookMessageRepositoryInterface;
+use App\Infrastructure\Persistence\ProcessedTwitchWebhookMessageRepository;
 use App\Domain\PlatformWebhookSubscription\PlatformWebhookSubscriptionRepositoryInterface;
 use App\Infrastructure\Persistence\PlatformWebhookSubscriptionRepository;
 use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
@@ -293,8 +295,8 @@ return [
         TwitchVideoRepository::class,
     ),
 
-    \App\Domain\Twitch\ProcessedTwitchWebhookMessageRepositoryInterface::class => autowire(
-        \App\Infrastructure\Persistence\ProcessedTwitchWebhookMessageRepository::class,
+    ProcessedTwitchWebhookMessageRepositoryInterface::class => autowire(
+        ProcessedTwitchWebhookMessageRepository::class,
     ),
 
     PlatformWebhookSubscriptionRepositoryInterface::class => autowire(
