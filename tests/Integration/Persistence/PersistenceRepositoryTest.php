@@ -25,6 +25,14 @@ use App\Infrastructure\Lock\JobLockName;
 use App\Console\Command\SyncAllPlatformWebhookSubscriptionCommand;
 use App\Console\Command\SyncTwitchWebhookSubscriptionCommand;
 use App\Console\Command\SyncTwitCastingWebhookSubscriptionCommand;
+use App\Console\Command\DeleteExpiredPlatformVideosCommand;
+use App\Application\PlatformVideo\DeleteExpiredPlatformVideos;
+use App\Application\PlatformVideo\EndMissedTwitchStreams;
+use App\Domain\Twitch\TwitchStreamRepositoryInterface;
+use App\Domain\Twitch\TwitchVideoRepositoryInterface;
+use App\Domain\TwitCasting\TwitCastingMovieRepositoryInterface;
+use App\Domain\YouTube\YouTubeVideoRepositoryInterface;
+use App\Infrastructure\Platform\Twitch\TwitchHelixApiClientInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
 use RuntimeException;
@@ -385,6 +393,85 @@ final class PersistenceRepositoryTest extends TestCase
             self::assertSame(2, (int)$stmt->fetchColumn());
         } finally {
             $pdo->exec('DROP TEMPORARY TABLE twitch_streams');
+        }
+    }
+
+    public function testTwitchStreamRepositoryFindsOnlyStreamsWithoutEndTime(): void
+    {
+        // 実際の移行SQLと同じ構造の一時テーブルで検証する
+        $migration = file_get_contents(__DIR__ . '/../../../database/migrations/07_split_platform_videos.sql');
+        self::assertIsString($migration);
+        $start = strpos($migration, 'CREATE TABLE twitch_streams (');
+        self::assertNotFalse($start);
+        $end = strpos($migration, ';', $start);
+        self::assertNotFalse($end);
+        $schema = str_replace('CREATE TABLE', 'CREATE TEMPORARY TABLE', substr($migration, $start, $end - $start + 1));
+        $connection = $this->connection();
+        $pdo = $connection->getConnection();
+        $pdo->exec($schema);
+        try {
+            $repository = new TwitchStreamRepository($connection);
+            self::assertSame([], $repository->findUnended());
+
+            $repository->saveAll([
+                new TwitchStream('stream-b', 'user-2', '未終了2', 'https://example.com/b.jpg', new DateTimeImmutable('2026-10-21T11:58:00Z')),
+                new TwitchStream('stream-a', 'user-1', '未終了1', 'https://example.com/a.jpg', new DateTimeImmutable('2026-10-20T00:00:00Z')),
+                new TwitchStream('stream-c', 'user-1', '終了済み', 'https://example.com/c.jpg', new DateTimeImmutable('2026-10-22T00:00:00Z')),
+            ]);
+            $repository->end('stream-c', new DateTimeImmutable('2026-10-22T01:00:00Z'));
+
+            $streams = $repository->findUnended();
+            self::assertSame(['stream-a', 'stream-b'], array_map(static fn (TwitchStream $stream): string => $stream->getId(), $streams));
+            self::assertSame(['user-1', 'user-2'], array_map(static fn (TwitchStream $stream): string => $stream->getUserId(), $streams));
+            self::assertSame('未終了2', $streams[1]->getTitle());
+            self::assertSame('2026-10-21 11:58:00', $streams[1]->getStartedAt()->format('Y-m-d H:i:s'));
+
+            // 終了日時を入れた配信は対象から外れる
+            $repository->end('stream-a', new DateTimeImmutable('2026-11-23T03:40:00Z'));
+            self::assertSame(['stream-b'], array_map(static fn (TwitchStream $stream): string => $stream->getId(), $repository->findUnended()));
+        } finally {
+            $pdo->exec('DROP TEMPORARY TABLE twitch_streams');
+        }
+    }
+
+    public function testDeleteExpiredCommandEndsMissedTwitchStreamsBeforeDeleting(): void
+    {
+        $calls = [];
+        $streams = $this->createMock(TwitchStreamRepositoryInterface::class);
+        $streams->method('findUnended')->willReturn([
+            new TwitchStream('missed', 'user-1', '配信', 'https://example.com/a.jpg', new DateTimeImmutable('2026-10-21T11:58:00Z')),
+        ]);
+        $streams->method('end')->willReturnCallback(static function () use (&$calls): void {
+            $calls[] = 'end';
+        });
+        $streams->method('deleteExpiredBefore')->willReturnCallback(static function () use (&$calls): int {
+            $calls[] = 'delete-twitch-streams';
+            return 0;
+        });
+        $client = $this->createMock(TwitchHelixApiClientInterface::class);
+        $client->method('findStreamsByUserIds')->willReturn([]);
+        $youTube = $this->createMock(YouTubeVideoRepositoryInterface::class);
+        $youTube->method('deleteExpiredBefore')->willReturn(0);
+        $twitCasting = $this->createMock(TwitCastingMovieRepositoryInterface::class);
+        $twitCasting->method('deleteExpiredBefore')->willReturn(0);
+        $videos = $this->createMock(TwitchVideoRepositoryInterface::class);
+        $videos->method('deleteExpiredBefore')->willReturn(0);
+        $logger = new NullLogger();
+        $command = new DeleteExpiredPlatformVideosCommand(
+            new JobLock($this->connection(), $logger),
+            new EndMissedTwitchStreams($streams, static fn (): TwitchHelixApiClientInterface => $client, $logger),
+            new DeleteExpiredPlatformVideos($youTube, $twitCasting, $streams, $videos, $logger),
+        );
+
+        self::assertSame(0, $command->execute());
+
+        // 終了にした配信が、同じ実行の削除判定より前に終了日時を持つ
+        self::assertSame(['end', 'delete-twitch-streams'], $calls);
+        $otherLock = new JobLock($this->connection(), $logger);
+        try {
+            self::assertTrue($otherLock->acquire(JobLockName::UpdateVideos));
+        } finally {
+            $otherLock->release();
         }
     }
 
