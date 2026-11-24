@@ -4,3 +4,4 @@
 /resources/masterdata/masterdata.xlsx
 /database/seeds/masterdata.sql
 /.phpunit.cache/
+/publish/
