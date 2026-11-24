@@ -10,6 +10,10 @@ use DateTimeImmutable;
 interface TwitchStreamRepositoryInterface
 {
     public function find(string $streamId): ?TwitchStream;
+    /**
+     * @return list<TwitchStream>
+     */
+    public function findUnended(): array;
     public function save(TwitchStream $stream, ?DateTimeImmutable $endedAt = null): void;
     /**
      * @param TwitchStream[] $streams

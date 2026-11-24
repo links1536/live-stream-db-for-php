@@ -48,6 +48,38 @@ final class TwitchStreamRepository implements TwitchStreamRepositoryInterface
             );
     }
 
+    /**
+     * @return list<TwitchStream>
+     */
+    public function findUnended(): array
+    {
+        $pdo = $this->connection->getConnection();
+        $stmt = $pdo->query(
+            'SELECT
+                stream_id,
+                user_id,
+                title,
+                thumbnail_url,
+                started_at
+            FROM twitch_streams
+            WHERE ended_at IS NULL
+            ORDER BY user_id, stream_id',
+        );
+
+        $streams = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $streams[] = new TwitchStream(
+                id: (string) $row['stream_id'],
+                userId: (string) $row['user_id'],
+                title: (string) $row['title'],
+                thumbnailUrl: (string) $row['thumbnail_url'],
+                startedAt: DatabaseDateTime::parse($row['started_at']),
+            );
+        }
+
+        return $streams;
+    }
+
     public function save(TwitchStream $stream, ?DateTimeImmutable $endedAt = null): void
     {
         $pdo = $this->connection->getConnection();
