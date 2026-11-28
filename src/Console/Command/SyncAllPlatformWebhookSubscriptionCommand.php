@@ -20,16 +20,15 @@ final class SyncAllPlatformWebhookSubscriptionCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(JobLockName::UpdateWebhooks)) {
-            return 0;
-        }
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateTwitchWebhooks,
+            fn () => $this->syncTwitchWebhookSubscriptions->execute(),
+        );
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateTwitCastingWebhooks,
+            fn () => $this->syncTwitCastingWebhookSubscriptions->execute(),
+        );
 
-        try {
-            $this->syncTwitchWebhookSubscriptions->execute();
-            $this->syncTwitCastingWebhookSubscriptions->execute();
-            return 0;
-        } finally {
-            $this->jobLock->release();
-        }
+        return 0;
     }
 }

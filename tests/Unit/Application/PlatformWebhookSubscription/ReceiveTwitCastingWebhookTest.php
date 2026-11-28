@@ -9,7 +9,10 @@ use App\Domain\TwitCasting\TwitCastingMovieRepositoryInterface;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingMovie;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookConfig;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use RuntimeException;
+use Tests\Support\RecordingLogger;
 
 final class ReceiveTwitCastingWebhookTest extends TestCase
 {
@@ -73,14 +76,48 @@ final class ReceiveTwitCastingWebhookTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
     }
 
+    public function testLogsWarningWhenMovieIsNotAnObject(): void
+    {
+        $repository = $this->createMock(TwitCastingMovieRepositoryInterface::class);
+        $repository->expects(self::never())->method('saveAll');
+        $logger = new RecordingLogger();
+
+        $response = $this->createUseCase($repository, 'signature', $logger)->execute(
+            json_encode(['signature' => 'signature', 'movie' => ['movie-1']], JSON_THROW_ON_ERROR),
+        );
+
+        self::assertSame(400, $response->getStatusCode());
+        $warnings = $logger->recordsOfLevel('warning');
+        self::assertCount(1, $warnings);
+        self::assertSame('[TwitCasting Webhook] movieがオブジェクトではない通知を受信', $warnings[0]['message']);
+    }
+
+    public function testLogsWarningWithExceptionWhenMovieCannotBeMapped(): void
+    {
+        $repository = $this->createMock(TwitCastingMovieRepositoryInterface::class);
+        $repository->expects(self::never())->method('saveAll');
+        $logger = new RecordingLogger();
+
+        $response = $this->createUseCase($repository, 'signature', $logger)->execute(
+            json_encode(['signature' => 'signature', 'movie' => ['title' => '配信タイトル']], JSON_THROW_ON_ERROR),
+        );
+
+        self::assertSame(400, $response->getStatusCode());
+        $warnings = $logger->recordsOfLevel('warning');
+        self::assertCount(1, $warnings);
+        self::assertSame('[TwitCasting Webhook] movieの形式が不正な通知を受信', $warnings[0]['message']);
+        self::assertInstanceOf(RuntimeException::class, $warnings[0]['context']['exception']);
+    }
+
     private function createUseCase(
         TwitCastingMovieRepositoryInterface $repository,
         ?string $signature = null,
+        ?LoggerInterface $logger = null,
     ): ReceiveTwitCastingWebhook {
         return new ReceiveTwitCastingWebhook(
             new TwitCastingWebhookConfig('https://apiv2.twitcasting.tv', $signature),
             $repository,
-            new NullLogger(),
+            $logger ?? new NullLogger(),
         );
     }
 }

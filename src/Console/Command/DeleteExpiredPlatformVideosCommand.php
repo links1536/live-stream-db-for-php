@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Console\Command;
 
 use App\Application\PlatformVideo\DeleteExpiredPlatformVideos;
-use App\Application\PlatformVideo\EndMissedTwitchStreams;
 use App\Infrastructure\Lock\JobLock;
 use App\Infrastructure\Lock\JobLockName;
 
@@ -14,26 +13,32 @@ final class DeleteExpiredPlatformVideosCommand
 {
     public function __construct(
         private JobLock $jobLock,
-        private EndMissedTwitchStreams $endMissedTwitchStreams,
         private DeleteExpiredPlatformVideos $deleteExpiredPlatformVideos,
     ) {
     }
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(JobLockName::UpdateVideos)) {
-            return 0;
-        }
+        $expiredBefore = $this->deleteExpiredPlatformVideos->calculateExpiredBefore();
 
-        try {
-            // 終了通知を取りこぼしたTwitch配信を先に終了にし、保持期間の判定対象にする
-            $this->endMissedTwitchStreams->execute();
-            // アプリケーション層の削除処理を呼び出す
-            $this->deleteExpiredPlatformVideos->execute();
+        // 更新中のテーブルは削除を見送る
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateYouTubeVideos,
+            fn () => $this->deleteExpiredPlatformVideos->deleteYouTubeVideos($expiredBefore),
+        );
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateTwitCastingVideos,
+            fn () => $this->deleteExpiredPlatformVideos->deleteTwitCastingMovies($expiredBefore),
+        );
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateTwitchStreams,
+            fn () => $this->deleteExpiredPlatformVideos->deleteTwitchStreams($expiredBefore),
+        );
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateTwitchVideos,
+            fn () => $this->deleteExpiredPlatformVideos->deleteTwitchVideos($expiredBefore),
+        );
 
-            return 0;
-        } finally {
-            $this->jobLock->release();
-        }
+        return 0;
     }
 }

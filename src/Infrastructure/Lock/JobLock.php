@@ -6,6 +6,7 @@ namespace App\Infrastructure\Lock;
 
 use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Database\Connection;
+use Closure;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
@@ -79,6 +80,21 @@ final class JobLock
                 'lockName' => $lockName->value,
             ],
         );
+        return true;
+    }
+
+    public function runExclusive(JobLockName $lockName, Closure $job): bool
+    {
+        if (!$this->acquire($lockName)) {
+            return false;
+        }
+
+        try {
+            $job();
+        } finally {
+            $this->release();
+        }
+
         return true;
     }
 

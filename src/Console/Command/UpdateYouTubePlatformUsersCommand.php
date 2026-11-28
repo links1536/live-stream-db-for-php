@@ -18,7 +18,7 @@ final class UpdateYouTubePlatformUsersCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(JobLockName::UpdateUsers)) {
+        if (!$this->jobLock->acquire(JobLockName::UpdateYouTubeUsers)) {
             return 0;
         }
 

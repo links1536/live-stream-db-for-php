@@ -138,6 +138,7 @@ EVENTSUB_SECRETはClient Secretと別に用意する値で、購読要求に含�
 ```sh
 php bin/console twitch:platform-users:update
 php bin/console twitch:webhook-subscriptions:update
+php bin/console twitch:platform-streams:update
 php bin/console twitch:platform-videos:update
 ```
 

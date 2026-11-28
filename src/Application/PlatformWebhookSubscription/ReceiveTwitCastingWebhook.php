@@ -93,11 +93,20 @@ final class ReceiveTwitCastingWebhook
         $now = new DateTimeImmutable();
         if (array_key_exists('movie', $response)) {
             if (!is_array($response['movie']) || array_is_list($response['movie'])) {
+                $this->logger->warning('[TwitCasting Webhook] movieがオブジェクトではない通知を受信');
+
                 return Response::text('', 400);
             }
             try {
                 $movie = TwitCastingApiResponseMapper::mapToMovie($response['movie']);
-            } catch (RuntimeException | \TypeError | \DateMalformedStringException) {
+            } catch (RuntimeException | \TypeError | \DateMalformedStringException $e) {
+                $this->logger->warning(
+                    '[TwitCasting Webhook] movieの形式が不正な通知を受信',
+                    [
+                        'exception' => $e,
+                    ],
+                );
+
                 return Response::text('', 400);
             }
 

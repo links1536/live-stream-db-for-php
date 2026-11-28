@@ -24,20 +24,24 @@ final class UpdateAllPlatformVideosCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(JobLockName::UpdateVideos)) {
-            return 0;
-        }
+        // アプリケーション層の更新処理を呼び出す
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateYouTubeVideos,
+            fn () => $this->refreshYouTubePlatformVideos->execute(),
+        );
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateTwitCastingVideos,
+            fn () => $this->refreshTwitCastingPlatformVideos->executeUpdate(),
+        );
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateTwitchStreams,
+            fn () => $this->refreshTwitchPlatformStreams->execute(),
+        );
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateTwitchVideos,
+            fn () => $this->refreshTwitchPlatformVideos->execute(),
+        );
 
-        try {
-            // アプリケーション層の更新処理を呼び出す
-            $this->refreshYouTubePlatformVideos->execute();
-            $this->refreshTwitCastingPlatformVideos->executeUpdate();
-            $this->refreshTwitchPlatformStreams->execute();
-            $this->refreshTwitchPlatformVideos->execute();
-
-            return 0;
-        } finally {
-            $this->jobLock->release();
-        }
+        return 0;
     }
 }

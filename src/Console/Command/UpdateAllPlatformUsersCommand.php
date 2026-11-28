@@ -22,19 +22,20 @@ final class UpdateAllPlatformUsersCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(JobLockName::UpdateUsers)) {
-            return 0;
-        }
+        // アプリケーション層の更新処理を呼び出す
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateYouTubeUsers,
+            fn () => $this->refreshYouTubePlatformUsers->execute(),
+        );
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateTwitCastingUsers,
+            fn () => $this->refreshTwitCastingPlatformUsers->execute(),
+        );
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateTwitchUsers,
+            fn () => $this->refreshTwtichPlatformUsers->execute(),
+        );
 
-        try {
-            // アプリケーション層の更新処理を呼び出す
-            $this->refreshYouTubePlatformUsers->execute();
-            $this->refreshTwitCastingPlatformUsers->execute();
-            $this->refreshTwtichPlatformUsers->execute();
-
-            return 0;
-        } finally {
-            $this->jobLock->release();
-        }
+        return 0;
     }
 }

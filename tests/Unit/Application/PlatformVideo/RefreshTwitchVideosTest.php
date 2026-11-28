@@ -17,10 +17,40 @@ use App\Infrastructure\Platform\Twitch\TwitchVideoType;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use RuntimeException;
+use Tests\Support\RecordingLogger;
 
 final class RefreshTwitchVideosTest extends TestCase
 {
+    public function testLogsVideoRefreshFailureAndContinuesWithNextUser(): void
+    {
+        $users = $this->createMock(PlatformUserRepositoryInterface::class);
+        $users->method('findPlatformUserIdsByPlatformId')->willReturn(['failing-user', 'next-user']);
+        $failure = new RuntimeException('Twitch API unavailable');
+        $next = $this->createItem('video', 'next-user');
+        $api = $this->createMock(TwitchHelixApiClientInterface::class);
+        $api->method('findVideosByUserId')->willReturnCallback(
+            static function (string $userId) use ($failure, $next): array {
+                if ($userId === 'failing-user') {
+                    throw $failure;
+                }
+                return [$next];
+            },
+        );
+        $videos = $this->createMock(TwitchVideoRepositoryInterface::class);
+        $videos->expects(self::once())->method('saveAll')->with([$next]);
+        $logger = new RecordingLogger();
+
+        (new RefreshTwitchPlatformVideos($users, $videos, $api, $logger))->execute();
+
+        $errors = $logger->recordsOfLevel('error');
+        self::assertCount(1, $errors);
+        self::assertSame('[Twitch 動画更新] 更新に失敗', $errors[0]['message']);
+        self::assertSame('failing-user', $errors[0]['context']['userId']);
+        self::assertSame($failure, $errors[0]['context']['exception']);
+    }
+
     /** @return iterable<string, array{string}> */
     public static function resourceKinds(): iterable
     {
@@ -77,13 +107,13 @@ final class RefreshTwitchVideosTest extends TestCase
             $api->expects(self::never())->method('findVideosByUserId');
             $streams->expects(self::exactly($saveCount))->method('saveAll')->willReturnCallback($save);
             $videos->expects(self::never())->method('saveAll');
-            $refresh = new RefreshTwitchPlatformStreams($users, $streams, $api);
+            $refresh = new RefreshTwitchPlatformStreams($users, $streams, $api, new NullLogger());
         } else {
             $api->expects(self::exactly(2))->method('findVideosByUserId')->willReturnCallback($fetch);
             $api->expects(self::never())->method('findStreamsByUserIds');
             $videos->expects(self::exactly($saveCount))->method('saveAll')->willReturnCallback($save);
             $streams->expects(self::never())->method('saveAll');
-            $refresh = new RefreshTwitchPlatformVideos($users, $videos, $api);
+            $refresh = new RefreshTwitchPlatformVideos($users, $videos, $api, new NullLogger());
         }
 
         $refresh->execute();
@@ -111,12 +141,12 @@ final class RefreshTwitchVideosTest extends TestCase
             $api->expects(self::once())->method('findStreamsByUserIds')->with(['user-1'])->willReturn($items);
             $repository = $this->createMock(TwitchStreamRepositoryInterface::class);
             $repository->expects(self::once())->method('saveAll')->willReturnCallback($save);
-            $refresh = new RefreshTwitchPlatformStreams($users, $repository, $api);
+            $refresh = new RefreshTwitchPlatformStreams($users, $repository, $api, new NullLogger());
         } else {
             $api->expects(self::once())->method('findVideosByUserId')->with('user-1')->willReturn($items);
             $repository = $this->createMock(TwitchVideoRepositoryInterface::class);
             $repository->expects(self::once())->method('saveAll')->willReturnCallback($save);
-            $refresh = new RefreshTwitchPlatformVideos($users, $repository, $api);
+            $refresh = new RefreshTwitchPlatformVideos($users, $repository, $api, new NullLogger());
         }
 
         $refresh->execute();
@@ -139,8 +169,8 @@ final class RefreshTwitchVideosTest extends TestCase
         $api->expects(self::never())->method('findStreamsByUserIds');
         $api->expects(self::never())->method('findVideosByUserId');
         $refresh = $kind === 'stream'
-            ? new RefreshTwitchPlatformStreams($users, $streams, $api)
-            : new RefreshTwitchPlatformVideos($users, $videos, $api);
+            ? new RefreshTwitchPlatformStreams($users, $streams, $api, new NullLogger())
+            : new RefreshTwitchPlatformVideos($users, $videos, $api, new NullLogger());
 
         $refresh->execute();
     }

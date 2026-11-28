@@ -18,7 +18,7 @@ final class UpdateTwitCastingPlatformUsersCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(JobLockName::UpdateUsers)) {
+        if (!$this->jobLock->acquire(JobLockName::UpdateTwitCastingUsers)) {
             return 0;
         }
 

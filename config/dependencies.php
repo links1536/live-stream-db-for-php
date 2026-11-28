@@ -33,7 +33,6 @@ use App\Infrastructure\Platform\Twitch\TwitchApiRequestExecutor;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookClient;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookConfig;
 use App\Infrastructure\Platform\Twitch\TwitchWebhookClientInterface;
-use App\Application\PlatformVideo\EndMissedTwitchStreams;
 //==========================================
 // DI用のリポジトリインポート
 
@@ -273,22 +272,6 @@ return [
 
     TwitchStreamRepositoryInterface::class => autowire(
         TwitchStreamRepository::class,
-    ),
-
-    // Twitchの認証情報が無い環境でも期限切れ削除を動かせるよう、APIクライアントは必要になるまで生成しない
-    EndMissedTwitchStreams::class => factory(
-        static function (
-            ContainerInterface $container,
-            TwitchStreamRepositoryInterface $twitchStreamRepository,
-            LoggerInterface $logger,
-        ): EndMissedTwitchStreams {
-            return new EndMissedTwitchStreams(
-                twitchStreamRepository: $twitchStreamRepository,
-                twitchHelixApiClientProvider: static fn (): TwitchHelixApiClientInterface
-                    => $container->get(TwitchHelixApiClientInterface::class),
-                logger: $logger,
-            );
-        },
     ),
 
     TwitchVideoRepositoryInterface::class => autowire(

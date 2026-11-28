@@ -9,6 +9,7 @@ use App\Console\Command\UpdateAllPlatformWebhookSubscriptionCommand;
 use App\Console\Command\SyncTwitchWebhookSubscriptionCommand;
 use App\Console\Command\SyncTwitCastingWebhookSubscriptionCommand;
 use App\Console\Command\SyncAllPlatformWebhookSubscriptionCommand;
+use App\Console\Command\UpdateTwitchPlatformStreamsCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -28,6 +29,7 @@ final class ConsoleCommandDispatchTest extends TestCase
             'TwitCasting sync' => ['twitcasting:webhook-subscriptions:sync', SyncTwitCastingWebhookSubscriptionCommand::class],
             'normal update' => ['all:webhook-subscriptions:update', UpdateAllPlatformWebhookSubscriptionCommand::class],
             'force update' => ['all:webhook-subscriptions:force-update', ForceUpdateAllPlatformWebhookSubscriptionCommand::class],
+            'Twitch streams update' => ['twitch:platform-streams:update', UpdateTwitchPlatformStreamsCommand::class],
         ];
     }
 

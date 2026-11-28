@@ -21,18 +21,16 @@ final class ForceUpdateAllPlatformWebhookSubscriptionCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(JobLockName::UpdateWebhooks)) {
-            return 0;
-        }
+        // アプリケーション層の更新処理を呼び出す
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateYouTubeWebhooks,
+            fn () => $this->forceUpdateYouTubeWebhookSubscription->execute(),
+        );
+        $this->jobLock->runExclusive(
+            JobLockName::UpdateTwitCastingWebhooks,
+            fn () => $this->forceUpdateTwitCastingWebhookSubscription->execute(),
+        );
 
-        try {
-            // アプリケーション層の更新処理を呼び出す
-            $this->forceUpdateYouTubeWebhookSubscription->execute();
-            $this->forceUpdateTwitCastingWebhookSubscription->execute();
-
-            return 0;
-        } finally {
-            $this->jobLock->release();
-        }
+        return 0;
     }
 }
