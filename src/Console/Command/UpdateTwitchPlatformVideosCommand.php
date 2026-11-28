@@ -18,7 +18,7 @@ final class UpdateTwitchPlatformVideosCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(JobLockName::UpdateVideos)) {
+        if (!$this->jobLock->acquire(JobLockName::UpdateTwitchVideos)) {
             return 0;
         }
 

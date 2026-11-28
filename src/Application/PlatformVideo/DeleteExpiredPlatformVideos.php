@@ -32,29 +32,43 @@ final class DeleteExpiredPlatformVideos
         ]);
     }
 
-    public function execute(): void
+    public function calculateExpiredBefore(): DateTimeImmutable
     {
-        $jst = new DateTimeZone('Asia/Tokyo');
-        $utc = new DateTimeZone('UTC');
-
         // 管理上の日付境界はJST 0:00
         // 2日前のJST 0:00より前に終了した配信を削除対象とする
-        $expiredBefore = new DateTimeImmutable('today', $jst);
-        $expiredBefore = $expiredBefore
+        return (new DateTimeImmutable('today', new DateTimeZone('Asia/Tokyo')))
             ->modify('-' . self::RETENTION_DAYS . ' days')
-            ->setTimezone($utc);
+            ->setTimezone(new DateTimeZone('UTC'));
+    }
 
-        // 削除を実行
-        $deleteCount = $this->youTubeVideoRepository->deleteExpiredBefore($expiredBefore)
-            + $this->twitCastingMovieRepository->deleteExpiredBefore($expiredBefore)
-            + $this->twitchStreamRepository->deleteExpiredBefore($expiredBefore)
-            + $this->twitchVideoRepository->deleteExpiredBefore($expiredBefore);
+    public function deleteYouTubeVideos(DateTimeImmutable $expiredBefore): void
+    {
+        $this->logDeleted('youtube_videos', $this->youTubeVideoRepository->deleteExpiredBefore($expiredBefore));
+    }
 
-        if ($deleteCount > 0) {
+    public function deleteTwitCastingMovies(DateTimeImmutable $expiredBefore): void
+    {
+        $this->logDeleted('twitcasting_movies', $this->twitCastingMovieRepository->deleteExpiredBefore($expiredBefore));
+    }
+
+    public function deleteTwitchStreams(DateTimeImmutable $expiredBefore): void
+    {
+        $this->logDeleted('twitch_streams', $this->twitchStreamRepository->deleteExpiredBefore($expiredBefore));
+    }
+
+    public function deleteTwitchVideos(DateTimeImmutable $expiredBefore): void
+    {
+        $this->logDeleted('twitch_videos', $this->twitchVideoRepository->deleteExpiredBefore($expiredBefore));
+    }
+
+    private function logDeleted(string $target, int $deletedCount): void
+    {
+        if ($deletedCount > 0) {
             $this->logger->debug(
                 '期限切れ動画を削除',
                 [
-                    'deletedCount' => $deleteCount,
+                    'target' => $target,
+                    'deletedCount' => $deletedCount,
                 ],
             );
         }

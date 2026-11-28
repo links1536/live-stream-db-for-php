@@ -32,7 +32,7 @@ final class UpdateYouTubePlatformVideosCommand
             $groups[$group->value] = $group;
         }
 
-        if (!$this->jobLock->acquire(JobLockName::UpdateVideos)) {
+        if (!$this->jobLock->acquire(JobLockName::UpdateYouTubeVideos)) {
             return 0;
         }
 

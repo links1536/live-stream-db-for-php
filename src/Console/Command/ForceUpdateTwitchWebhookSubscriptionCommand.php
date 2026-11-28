@@ -19,7 +19,7 @@ final class ForceUpdateTwitchWebhookSubscriptionCommand
 
     public function execute(): int
     {
-        if (!$this->jobLock->acquire(JobLockName::UpdateWebhooks)) {
+        if (!$this->jobLock->acquire(JobLockName::UpdateTwitchWebhooks)) {
             return 0;
         }
 
