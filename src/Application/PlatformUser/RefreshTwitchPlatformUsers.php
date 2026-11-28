@@ -27,7 +27,7 @@ final class RefreshTwitchPlatformUsers
         LoggerInterface $logger,
     ) {
         $this->logger = new ContextLogger($logger, [
-            'platform' => 'youtube',
+            'platform' => 'twitch',
             'operation' => 'platform-user-refresh',
         ]);
     }
