@@ -26,13 +26,21 @@ use App\Console\Command\SyncAllPlatformWebhookSubscriptionCommand;
 use App\Console\Command\SyncTwitchWebhookSubscriptionCommand;
 use App\Console\Command\SyncTwitCastingWebhookSubscriptionCommand;
 use App\Console\Command\DeleteExpiredPlatformVideosCommand;
+use App\Console\Command\UpdateAllPlatformVideosCommand;
+use App\Console\Command\UpdateTwitchPlatformStreamsCommand;
 use App\Application\PlatformVideo\DeleteExpiredPlatformVideos;
-use App\Application\PlatformVideo\EndMissedTwitchStreams;
+use App\Application\PlatformVideo\RefreshTwitCastingPlatformVideos;
+use App\Application\PlatformVideo\RefreshTwitchPlatformStreams;
+use App\Application\PlatformVideo\RefreshTwitchPlatformVideos;
+use App\Application\PlatformVideo\RefreshYouTubePlatformVideos;
+use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInterface;
 use App\Domain\Twitch\TwitchStreamRepositoryInterface;
 use App\Domain\Twitch\TwitchVideoRepositoryInterface;
 use App\Domain\TwitCasting\TwitCastingMovieRepositoryInterface;
 use App\Domain\YouTube\YouTubeVideoRepositoryInterface;
 use App\Infrastructure\Platform\Twitch\TwitchHelixApiClientInterface;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingApiClientInterface;
+use App\Infrastructure\Platform\YouTube\YouTubeDataApiClientInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
 use RuntimeException;
@@ -299,7 +307,10 @@ final class PersistenceRepositoryTest extends TestCase
             'all failure' => ['all', true, false],
             'Twitch failure' => ['twitch', true, false],
             'TwitCasting failure' => ['twitcasting', true, false],
+            // lockedはTwitchの購読ロックだけが使用中
             'all locked' => ['all', false, true],
+            'Twitch locked' => ['twitch', false, true],
+            'TwitCasting while Twitch locked' => ['twitcasting', false, true],
         ];
     }
 
@@ -310,16 +321,18 @@ final class PersistenceRepositoryTest extends TestCase
         $users = $this->createMock(PlatformUserRepositoryInterface::class);
         $users->method('findPlatformUserIdsByPlatformId')->willReturn([]);
         $repository = $this->createMock(PlatformWebhookSubscriptionRepositoryInterface::class);
-        $replacementCount = $locked || ($failure && $target !== 'all')
-            ? 0
-            : ($target === 'all' && !$failure ? 2 : 1);
+        $twitchFetched = $target !== 'twitcasting' && !$locked;
+        $twitCastingFetched = $target !== 'twitch';
+        $failedPlatform = $failure ? ($target === 'twitch' ? 'twitch' : 'twitcasting') : null;
+        $replacementCount = (int) ($twitchFetched && $failedPlatform !== 'twitch')
+            + (int) ($twitCastingFetched && $failedPlatform !== 'twitcasting');
         $repository->expects(self::exactly($replacementCount))
             ->method('replaceAllByPlatformId');
         $twitchClient = $this->createMock(TwitchWebhookClientInterface::class);
         $twitCastingClient = $this->createMock(TwitCastingWebhookClientInterface::class);
-        $twitchFetch = $twitchClient->expects(!$locked && $target !== 'twitcasting' ? self::once() : self::never())
+        $twitchFetch = $twitchClient->expects($twitchFetched ? self::once() : self::never())
             ->method('findAllSubscriptions');
-        $twitCastingFetch = $twitCastingClient->expects(!$locked && $target !== 'twitch' ? self::once() : self::never())
+        $twitCastingFetch = $twitCastingClient->expects($twitCastingFetched ? self::once() : self::never())
             ->method('findAllSubscriptions');
         $twitchFetch->willReturn([]);
         $twitCastingFetch->willReturn([]);
@@ -336,7 +349,7 @@ final class PersistenceRepositoryTest extends TestCase
         };
         $otherLock = new JobLock($this->connection(), $logger);
         if ($locked) {
-            self::assertTrue($otherLock->acquire(JobLockName::UpdateWebhooks));
+            self::assertTrue($otherLock->acquire(JobLockName::UpdateTwitchWebhooks));
         }
         try {
             if ($failure) {
@@ -349,11 +362,25 @@ final class PersistenceRepositoryTest extends TestCase
             } else {
                 self::assertSame(0, $command->execute());
             }
-            if (!$locked) {
-                self::assertTrue($otherLock->acquire(JobLockName::UpdateWebhooks));
-            }
         } finally {
             $otherLock->release();
+        }
+
+        $this->assertLocksAreFree([JobLockName::UpdateTwitchWebhooks, JobLockName::UpdateTwitCastingWebhooks]);
+    }
+
+    /**
+     * @param list<JobLockName> $lockNames
+     */
+    private function assertLocksAreFree(array $lockNames): void
+    {
+        foreach ($lockNames as $lockName) {
+            $checker = new JobLock($this->connection(), new NullLogger());
+            try {
+                self::assertTrue($checker->acquire($lockName), $lockName->value . ' must be released');
+            } finally {
+                $checker->release();
+            }
         }
     }
 
@@ -434,45 +461,156 @@ final class PersistenceRepositoryTest extends TestCase
         }
     }
 
-    public function testDeleteExpiredCommandEndsMissedTwitchStreamsBeforeDeleting(): void
+    public function testDeleteExpiredCommandSkipsOnlyTablesWhoseUpdateLockIsHeld(): void
     {
-        $calls = [];
-        $streams = $this->createMock(TwitchStreamRepositoryInterface::class);
-        $streams->method('findUnended')->willReturn([
-            new TwitchStream('missed', 'user-1', '配信', 'https://example.com/a.jpg', new DateTimeImmutable('2026-10-21T11:58:00Z')),
-        ]);
-        $streams->method('end')->willReturnCallback(static function () use (&$calls): void {
-            $calls[] = 'end';
-        });
-        $streams->method('deleteExpiredBefore')->willReturnCallback(static function () use (&$calls): int {
-            $calls[] = 'delete-twitch-streams';
-            return 0;
-        });
-        $client = $this->createMock(TwitchHelixApiClientInterface::class);
-        $client->method('findStreamsByUserIds')->willReturn([]);
+        /** @var array<string, DateTimeImmutable> $deleted */
+        $deleted = [];
         $youTube = $this->createMock(YouTubeVideoRepositoryInterface::class);
-        $youTube->method('deleteExpiredBefore')->willReturn(0);
+        $youTube->method('deleteExpiredBefore')->willReturnCallback(
+            static function (DateTimeImmutable $expiredBefore) use (&$deleted): int {
+                $deleted['youtube_videos'] = $expiredBefore;
+                return 0;
+            },
+        );
         $twitCasting = $this->createMock(TwitCastingMovieRepositoryInterface::class);
-        $twitCasting->method('deleteExpiredBefore')->willReturn(0);
+        $twitCasting->method('deleteExpiredBefore')->willReturnCallback(
+            static function (DateTimeImmutable $expiredBefore) use (&$deleted): int {
+                $deleted['twitcasting_movies'] = $expiredBefore;
+                return 0;
+            },
+        );
+        $streams = $this->createMock(TwitchStreamRepositoryInterface::class);
+        $streams->method('deleteExpiredBefore')->willReturnCallback(
+            static function (DateTimeImmutable $expiredBefore) use (&$deleted): int {
+                $deleted['twitch_streams'] = $expiredBefore;
+                return 0;
+            },
+        );
         $videos = $this->createMock(TwitchVideoRepositoryInterface::class);
-        $videos->method('deleteExpiredBefore')->willReturn(0);
+        $videos->method('deleteExpiredBefore')->willReturnCallback(
+            static function (DateTimeImmutable $expiredBefore) use (&$deleted): int {
+                $deleted['twitch_videos'] = $expiredBefore;
+                return 0;
+            },
+        );
         $logger = new NullLogger();
         $command = new DeleteExpiredPlatformVideosCommand(
             new JobLock($this->connection(), $logger),
-            new EndMissedTwitchStreams($streams, static fn (): TwitchHelixApiClientInterface => $client, $logger),
             new DeleteExpiredPlatformVideos($youTube, $twitCasting, $streams, $videos, $logger),
         );
 
-        self::assertSame(0, $command->execute());
-
-        // 終了にした配信が、同じ実行の削除判定より前に終了日時を持つ
-        self::assertSame(['end', 'delete-twitch-streams'], $calls);
         $otherLock = new JobLock($this->connection(), $logger);
+        self::assertTrue($otherLock->acquire(JobLockName::UpdateTwitchStreams));
         try {
-            self::assertTrue($otherLock->acquire(JobLockName::UpdateVideos));
+            self::assertSame(0, $command->execute());
         } finally {
             $otherLock->release();
         }
+
+        self::assertSame(['youtube_videos', 'twitcasting_movies', 'twitch_videos'], array_keys($deleted));
+        self::assertCount(1, array_unique(array_map(
+            static fn (DateTimeImmutable $expiredBefore): string => $expiredBefore->format(DATE_ATOM),
+            $deleted,
+        )));
+        $this->assertLocksAreFree([
+            JobLockName::UpdateYouTubeVideos,
+            JobLockName::UpdateTwitCastingVideos,
+            JobLockName::UpdateTwitchStreams,
+            JobLockName::UpdateTwitchVideos,
+        ]);
+    }
+
+    public function testTwitchStreamCommandIsNotBlockedByAnotherPlatformVideoLock(): void
+    {
+        $calls = [];
+        $logger = new NullLogger();
+        $command = new UpdateTwitchPlatformStreamsCommand(
+            new JobLock($this->connection(), $logger),
+            new RefreshTwitchPlatformStreams(
+                $this->recordingPlatformUsers('twitch-streams', $calls),
+                $this->createMock(TwitchStreamRepositoryInterface::class),
+                $this->createMock(TwitchHelixApiClientInterface::class),
+                $logger,
+            ),
+        );
+
+        $otherLock = new JobLock($this->connection(), $logger);
+        self::assertTrue($otherLock->acquire(JobLockName::UpdateYouTubeVideos));
+        try {
+            self::assertSame(0, $command->execute());
+        } finally {
+            $otherLock->release();
+        }
+
+        self::assertSame(['twitch-streams'], $calls);
+        $this->assertLocksAreFree([JobLockName::UpdateTwitchStreams]);
+    }
+
+    public function testUpdateAllVideosSkipsOnlyThePlatformWhoseLockIsHeld(): void
+    {
+        $calls = [];
+        $logger = new NullLogger();
+        $command = new UpdateAllPlatformVideosCommand(
+            new JobLock($this->connection(), $logger),
+            new RefreshYouTubePlatformVideos(
+                $this->recordingPlatformUsers('youtube', $calls),
+                $this->createMock(YouTubeVideoRepositoryInterface::class),
+                $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class),
+                $this->createMock(YouTubeDataApiClientInterface::class),
+                $logger,
+            ),
+            new RefreshTwitCastingPlatformVideos(
+                $this->recordingPlatformUsers('twitcasting', $calls),
+                $this->createMock(TwitCastingMovieRepositoryInterface::class),
+                $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class),
+                $this->createMock(TwitCastingApiClientInterface::class),
+                $logger,
+            ),
+            new RefreshTwitchPlatformStreams(
+                $this->recordingPlatformUsers('twitch-streams', $calls),
+                $this->createMock(TwitchStreamRepositoryInterface::class),
+                $this->createMock(TwitchHelixApiClientInterface::class),
+                $logger,
+            ),
+            new RefreshTwitchPlatformVideos(
+                $this->recordingPlatformUsers('twitch-videos', $calls),
+                $this->createMock(TwitchVideoRepositoryInterface::class),
+                $this->createMock(TwitchHelixApiClientInterface::class),
+                $logger,
+            ),
+        );
+
+        $otherLock = new JobLock($this->connection(), $logger);
+        self::assertTrue($otherLock->acquire(JobLockName::UpdateTwitchStreams));
+        try {
+            self::assertSame(0, $command->execute());
+        } finally {
+            $otherLock->release();
+        }
+
+        self::assertSame(['youtube', 'twitcasting', 'twitch-videos'], $calls);
+        $this->assertLocksAreFree([
+            JobLockName::UpdateYouTubeVideos,
+            JobLockName::UpdateTwitCastingVideos,
+            JobLockName::UpdateTwitchStreams,
+            JobLockName::UpdateTwitchVideos,
+        ]);
+    }
+
+    /**
+     * @param list<string> $calls
+     */
+    private function recordingPlatformUsers(string $label, array &$calls): PlatformUserRepositoryInterface
+    {
+        $users = $this->createMock(PlatformUserRepositoryInterface::class);
+        $users->method('findPlatformUserIdsByPlatformId')->willReturnCallback(
+            static function () use ($label, &$calls): array {
+                $calls[] = $label;
+                return [];
+            },
+        );
+
+        return $users;
     }
 
     public function testYouTubeRefreshGroupsCoverBoundariesAndMoveWithTime(): void
