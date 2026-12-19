@@ -56,7 +56,8 @@ key=<API_ACCESS_KEY>
       "start_time_iso": null,
       "published_at_iso": "2026-01-01T00:00:00Z",
       "display_time_iso": "2026-01-01T12:00:00Z",
-      "url": "https://www.youtube.com/watch?v=example-video-id"
+      "url": "https://www.youtube.com/watch?v=example-video-id",
+      "restrictions": []
     }
   ]
 }
@@ -78,6 +79,15 @@ key=<API_ACCESS_KEY>
 | `published_at_iso` | stringまたはnull | 公開相当の日時 |
 | `display_time_iso` | string | 表示・並び順に用いる日時。現行SQLはNULLの行を返さない |
 | `url` | string | 視聴先URL |
+| `restrictions` | array | 視聴制限の一覧。制限がなければ`[]` |
+
+`restrictions`の値は次のとおりとする。両方に該当する場合は`["membership", "password"]`の順で返す。
+
+| 元データ | 値 |
+| --- | --- |
+| TwitCastingのメンバーシップ限定（`is_membership`が1） | `"membership"` |
+| TwitCastingの合言葉（`is_protected`が1） | `"password"` |
+| YouTube・Twitch | 常に`[]`。YouTubeの公開設定（`privacy_status`）は含めない |
 
 日時の表現はUTCの`YYYY-MM-DDTHH:mm:ssZ`。返却順は現行実装では`display_time_iso`の降順。同時刻の順序は指定されていない。
 
