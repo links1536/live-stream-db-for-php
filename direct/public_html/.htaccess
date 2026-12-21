@@ -1,0 +1,11 @@
+# すべてのリクエストを index.php で処理する
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^index\.php$ - [L]
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# ドットファイルは直接配信しない
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
