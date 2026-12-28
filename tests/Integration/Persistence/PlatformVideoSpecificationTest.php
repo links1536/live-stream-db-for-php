@@ -190,6 +190,29 @@ final class PlatformVideoSpecificationTest extends TestCase
         self::assertEqualsCanonicalizing($expected, $statement->fetchAll(PDO::FETCH_COLUMN));
     }
 
+    public function testTwitCastingDeletionRemovesOnlySpecifiedMovies(): void
+    {
+        $displayAt = new DateTimeImmutable('2026-01-02T15:00:00Z');
+        foreach (['delete-1', 'delete-2', 'keep'] as $suffix) {
+            $this->insertItem('twitcasting', $suffix, 'user', $displayAt, $displayAt->modify('+1 minute'));
+        }
+        $repository = new TwitCastingMovieRepository($this->connection);
+        $findIds = fn (): array => array_values(array_filter(
+            $repository->findIds(),
+            fn (string $id): bool => str_starts_with($id, $this->prefix),
+        ));
+
+        $repository->deleteByMovieIds([]);
+        self::assertCount(3, $findIds());
+
+        $repository->deleteByMovieIds([
+            $this->prefix . 'delete-1',
+            $this->prefix . 'delete-2',
+            $this->prefix . 'unknown',
+        ]);
+        self::assertSame([$this->prefix . 'keep'], $findIds());
+    }
+
     public function testYouTubeExpirationKeepsUnstartedStreamsRegardlessOfPublicationDate(): void
     {
         $boundary = new DateTimeImmutable('2026-01-02T15:00:00Z');

@@ -80,6 +80,19 @@ final class TwitCastingMovieRepository implements TwitCastingMovieRepositoryInte
         }
     }
 
+    public function deleteByMovieIds(array $movieIds): void
+    {
+        if ($movieIds === []) {
+            return;
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($movieIds), '?'));
+        $statement = $this->connection->getConnection()->prepare(
+            "DELETE FROM twitcasting_movies WHERE movie_id IN ({$placeholders})",
+        );
+        $statement->execute($movieIds);
+    }
+
     public function deleteExpiredBefore(DateTimeImmutable $expiredBefore): int
     {
         $statement = $this->connection->getConnection()->prepare(

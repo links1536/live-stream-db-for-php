@@ -15,5 +15,8 @@ interface TwitCastingMovieRepositoryInterface
     /** @param TwitCastingMovie[] $movies */
     public function saveAll(array $movies): void;
 
+    /** @param string[] $movieIds */
+    public function deleteByMovieIds(array $movieIds): void;
+
     public function deleteExpiredBefore(DateTimeImmutable $expiredBefore): int;
 }

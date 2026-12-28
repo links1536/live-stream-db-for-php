@@ -18,6 +18,8 @@ final class TwitCastingApiRequestExecutor
 
     private const int RATE_LIMIT_ERROR_CODE = 2000;
 
+    private const int NOT_FOUND_ERROR_CODE = 404;
+
     private const int MAX_RATE_LIMIT_RETRIES = 2;
 
     private LoggerInterface $logger;
@@ -258,6 +260,10 @@ final class TwitCastingApiRequestExecutor
 
             if ($statusCode === 403 && $errorCode === self::RATE_LIMIT_ERROR_CODE) {
                 throw new TwitCastingRateLimitException($message);
+            }
+
+            if ($statusCode === 404 && $errorCode === self::NOT_FOUND_ERROR_CODE) {
+                throw new TwitCastingNotFoundException($message);
             }
 
             throw new RuntimeException($message);

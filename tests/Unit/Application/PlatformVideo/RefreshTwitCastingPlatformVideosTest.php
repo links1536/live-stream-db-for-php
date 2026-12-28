@@ -67,6 +67,64 @@ final class RefreshTwitCastingPlatformVideosTest extends TestCase
         self::assertSame(['fetch:movie-20', 'save', 'fetch:movie-21', 'save'], array_slice($events, 19));
     }
 
+    public function testDeletesOnlyMoviesConfirmedAsNotFound(): void
+    {
+        $calls = [];
+        $movies = $this->createMock(TwitCastingMovieRepositoryInterface::class);
+        $movies->method('findIds')->willReturn(['found', 'missing', 'forbidden']);
+        $movies->expects(self::once())->method('deleteByMovieIds')->with(['missing', 'missing-target'])
+            ->willReturnCallback(static function () use (&$calls): void {
+                $calls[] = 'delete';
+            });
+        $movies->expects(self::once())->method('saveAll')
+            ->with(self::callback(static fn (array $saved): bool => count($saved) === 1 && $saved[0]->getId() === 'found'))
+            ->willReturnCallback(static function () use (&$calls): void {
+                $calls[] = 'save';
+            });
+        $targets = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
+        $targets->method('findIdsByPlatformId')->willReturn(['missing-target', 'failed-target']);
+        $targets->expects(self::once())->method('deleteAllByPlatformIdAndVideoIds')
+            ->with(PlatformId::TwitCasting, ['found', 'missing', 'missing-target'])
+            ->willReturnCallback(static function () use (&$calls): void {
+                $calls[] = 'complete';
+            });
+
+        $this->refresh($movies, $targets)->executeUpdate();
+
+        self::assertSame(['delete', 'save', 'complete'], $calls);
+    }
+
+    public function testKeepsUpdateTargetsWhenDeletionFails(): void
+    {
+        $movies = $this->createMock(TwitCastingMovieRepositoryInterface::class);
+        $movies->method('findIds')->willReturn(['missing']);
+        $movies->method('deleteByMovieIds')->willThrowException(new RuntimeException('削除失敗'));
+        $targets = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
+        $targets->method('findIdsByPlatformId')->willReturn(['missing']);
+        $targets->expects(self::never())->method('deleteAllByPlatformIdAndVideoIds');
+
+        $this->expectExceptionMessage('削除失敗');
+        $this->refresh($movies, $targets)->executeUpdate();
+    }
+
+    private function refresh(
+        TwitCastingMovieRepositoryInterface $movies,
+        PlatformVideoUpdateTargetRepositoryInterface $targets,
+    ): RefreshTwitCastingPlatformVideos {
+        $users = $this->createMock(PlatformUserRepositoryInterface::class);
+        $users->method('findPlatformUserIdsByPlatformId')->willReturn(['user-1']);
+        $client = $this->createMock(TwitCastingApiClientInterface::class);
+        $client->method('findVideoById')->willReturnCallback(
+            static fn (string $id): ?TwitCastingMovie => match ($id) {
+                'found' => self::movie($id),
+                'missing', 'missing-target' => null,
+                default => throw new RuntimeException('取得失敗'),
+            },
+        );
+
+        return new RefreshTwitCastingPlatformVideos($users, $movies, $targets, $client, new NullLogger());
+    }
+
     private static function movie(string $id): TwitCastingMovie
     {
         return new TwitCastingMovie(
