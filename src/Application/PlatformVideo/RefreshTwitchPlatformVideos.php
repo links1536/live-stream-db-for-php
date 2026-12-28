@@ -9,6 +9,7 @@ use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
 use App\Domain\Twitch\TwitchVideoRepositoryInterface;
 use App\Infrastructure\Logging\ContextLogger;
 use App\Infrastructure\Platform\Twitch\TwitchHelixApiClientInterface;
+use App\Infrastructure\Platform\Twitch\TwitchVideo;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -31,13 +32,33 @@ final class RefreshTwitchPlatformVideos
     public function execute(): void
     {
         $userIds = $this->platformUserRepository->findPlatformUserIdsByPlatformId(PlatformId::Twitch);
+        $expiredBefore = PlatformVideoRetention::expiredBefore();
 
         foreach ($userIds as $userId) {
             // 動画情報取得 → アップサート
             try {
                 $videos = $this->twitchHelixApiClient->findVideosByUserId($userId);
 
-                $this->twitchVideoRepository->saveAll($videos);
+                // 一覧には過去の動画も含まれるため、保持期間外のものは保存しない
+                $retainedVideos = array_values(array_filter(
+                    $videos,
+                    static fn (TwitchVideo $video): bool => !PlatformVideoRetention::isEndedBefore(
+                        $video->getCreatedAt(),
+                        $video->getDuration(),
+                        $expiredBefore,
+                    ),
+                ));
+
+                $this->twitchVideoRepository->saveAll($retainedVideos);
+
+                $this->logger->debug(
+                    '[Twitch 動画更新] 完了',
+                    [
+                        'userId' => $userId,
+                        'savedCount' => count($retainedVideos),
+                        'expiredSkippedCount' => count($videos) - count($retainedVideos),
+                    ],
+                );
             } catch (Throwable $e) {
                 // 一人の取得失敗で他チャンネルのアーカイブ更新を止めない。
                 $this->logger->error(
