@@ -16,12 +16,17 @@ final class TwitCastingApiRequestExecutor
 {
     private const string BASE_URL = 'https://apiv2.twitcasting.tv';
 
+    private const int RATE_LIMIT_ERROR_CODE = 2000;
+
+    private const int MAX_RATE_LIMIT_RETRIES = 2;
+
     private LoggerInterface $logger;
 
     public function __construct(
         private TwitCastingAccessTokenProvider $accessTokenProvider,
         private HttpClientInterface $httpClient,
         LoggerInterface $logger,
+        private TwitCastingRateLimiter $rateLimiter = new TwitCastingRateLimiter(),
     ) {
         $this->logger = new ContextLogger(
             $logger,
@@ -138,6 +143,43 @@ final class TwitCastingApiRequestExecutor
      */
     private function execute(string $path, callable $request): array
     {
+        $retryCount = 0;
+
+        while (true) {
+            $this->waitForRateLimit($path, $this->rateLimiter->getWaitSeconds());
+
+            try {
+                return $this->executeOnce($path, $request);
+            } catch (TwitCastingRateLimitException $e) {
+                if ($retryCount >= self::MAX_RATE_LIMIT_RETRIES) {
+                    throw $e;
+                }
+
+                $retryCount++;
+                $this->waitForRateLimit($path, $this->rateLimiter->getRetryWaitSeconds());
+            }
+        }
+    }
+
+    private function waitForRateLimit(string $path, int $seconds): void
+    {
+        if ($seconds <= 0) {
+            return;
+        }
+
+        $this->logger->info(
+            '[TwitCasting API] レートリミットのリセットまで待機',
+            ['path' => $path, 'waitSeconds' => $seconds],
+        );
+        $this->rateLimiter->wait($seconds);
+    }
+
+    /**
+     * @param callable(): HttpResponse $request
+     * @return array<string, mixed>
+     */
+    private function executeOnce(string $path, callable $request): array
+    {
         $startedAt = hrtime(true);
         $this->logger->debug('[TwitCasting API] リクエスト開始', ['path' => $path]);
 
@@ -158,6 +200,8 @@ final class TwitCastingApiRequestExecutor
                 previous: $e,
             );
         }
+
+        $this->rateLimiter->update($httpResponse);
 
         $responseBody = $httpResponse->getBody();
         $statusCode = $httpResponse->getStatusCode();
@@ -205,9 +249,18 @@ final class TwitCastingApiRequestExecutor
                 ],
             );
 
-            throw new RuntimeException(
-                sprintf('TwitCasting APIからエラーが返されました HTTP %d: (%s) %s', $statusCode, $errorCode, $errorMessage),
+            $message = sprintf(
+                'TwitCasting APIからエラーが返されました HTTP %d: (%s) %s',
+                $statusCode,
+                $errorCode,
+                $errorMessage,
             );
+
+            if ($statusCode === 403 && $errorCode === self::RATE_LIMIT_ERROR_CODE) {
+                throw new TwitCastingRateLimitException($message);
+            }
+
+            throw new RuntimeException($message);
         }
 
         $this->logger->debug(

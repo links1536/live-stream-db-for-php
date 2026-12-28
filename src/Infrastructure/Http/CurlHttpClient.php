@@ -48,9 +48,23 @@ final class CurlHttpClient implements HttpClientInterface
             throw new RuntimeException('cURLの初期化に失敗しました');
         }
 
+        /** @var array<string, string> $responseHeaders */
+        $responseHeaders = [];
+
         curl_setopt_array(
             $curl,
             $options + [
+                CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$responseHeaders): int {
+                    if (str_starts_with($line, 'HTTP/')) {
+                        // 100 Continue等の後に続く、最終レスポンスのヘッダーだけを残す
+                        $responseHeaders = [];
+                    } elseif (str_contains($line, ':')) {
+                        [$name, $value] = explode(':', $line, 2);
+                        $responseHeaders[strtolower(trim($name))] = trim($value);
+                    }
+
+                    return strlen($line);
+                },
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_CONNECTTIMEOUT => 10,
                 CURLOPT_TIMEOUT => 30,
@@ -68,6 +82,6 @@ final class CurlHttpClient implements HttpClientInterface
 
         $statusCode = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
 
-        return new HttpResponse($statusCode, $body);
+        return new HttpResponse($statusCode, $body, $responseHeaders);
     }
 }
