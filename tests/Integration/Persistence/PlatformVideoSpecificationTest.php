@@ -10,6 +10,8 @@ use App\Infrastructure\Persistence\TwitchStreamRepository;
 use App\Infrastructure\Persistence\TwitchVideoRepository;
 use App\Infrastructure\Persistence\TwitCastingMovieRepository;
 use App\Infrastructure\Persistence\YouTubeVideoRepository;
+use App\Infrastructure\Platform\Twitch\TwitchVideo;
+use App\Infrastructure\Platform\Twitch\TwitchVideoType;
 use DateTimeImmutable;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -78,6 +80,40 @@ final class PlatformVideoSpecificationTest extends TestCase
         ));
 
         self::assertEqualsCanonicalizing($expected, $ids);
+    }
+
+    public function testTwitchVideoWithoutStreamIdIsSavedAndDoesNotHideStreams(): void
+    {
+        $user = $this->insertUser('twitch-video', 'main');
+        $start = new DateTimeImmutable('2026-01-01T15:00:00Z');
+        $end = $start->modify('+1 day');
+        $this->insertItem('twitch-stream', 'stream', $user, $start, $start->modify('+1 hour'));
+        $video = fn (string $title): TwitchVideo => new TwitchVideo(
+            $this->prefix . 'highlight',
+            null,
+            $user,
+            $title,
+            'https://example.com/thumbnail.jpg',
+            TwitchVideoType::Highlight,
+            60,
+            $start,
+            $start,
+        );
+        $repository = new TwitchVideoRepository($this->connection);
+
+        $repository->saveAll([$video('初回')]);
+        $repository->saveAll([$video('更新後')]);
+
+        $statement = $this->pdo->prepare('SELECT stream_id, title FROM twitch_videos WHERE video_id = :id');
+        $statement->execute(['id' => $this->prefix . 'highlight']);
+        self::assertSame([['stream_id' => null, 'title' => '更新後']], $statement->fetchAll(PDO::FETCH_ASSOC));
+
+        $rows = (new ScheduleQueryService($this->connection))
+            ->findAllByAgencyIdAndDisplayTimeBetween($this->prefix . 'main-agency', $start, $end);
+        self::assertEqualsCanonicalizing(
+            [$this->prefix . 'stream', $this->prefix . 'highlight'],
+            array_column($rows, 'video_id'),
+        );
     }
 
     public function testTwitchUsesOnlyItsOwnUserWhenPlatformUserIdsCollide(): void
