@@ -47,6 +47,7 @@ key=<API_ACCESS_KEY>
     {
       "platform": "youtube",
       "streamer_name": "配信者名",
+      "streamer_icon": "https://example.com/icon.jpg",
       "color": null,
       "agency": "agency-example",
       "video_id": "example-video-id",
@@ -69,6 +70,7 @@ key=<API_ACCESS_KEY>
 | `all_schedules` | array | スケジュールの配列。該当なしは`[]` |
 | `platform` | string | `youtube` / `twitcasting` / `twitch` |
 | `streamer_name` | string | タレントの表示名 |
+| `streamer_icon` | stringまたはnull | その動画・配信のサービスでの配信者のアイコンURL。未取得なら`null` |
 | `color` | stringまたはnull | タレントのカラーコード |
 | `agency` | string | 事務所ID。全体APIでは所属関係がない場合`independent` |
 | `video_id` | string | 動画・配信ID。サービスをまたいだ単独の一意キーではない |

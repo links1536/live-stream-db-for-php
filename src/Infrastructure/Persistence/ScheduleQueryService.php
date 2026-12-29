@@ -39,6 +39,7 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
             'SELECT
                 item.platform,
                 talent.name AS streamer_name,
+                platform_user.icon_url AS streamer_icon,
                 talent.color_code AS color,
                 COALESCE(agency_talent.agency_id, "independent") AS agency,
                 item.video_id,

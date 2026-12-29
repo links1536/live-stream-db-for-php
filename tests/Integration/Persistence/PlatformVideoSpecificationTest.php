@@ -148,6 +148,58 @@ final class PlatformVideoSpecificationTest extends TestCase
         }
     }
 
+    public function testSchedulesReturnTheStreamerIconOfTheirOwnPlatform(): void
+    {
+        $user = $this->insertUser('youtube', 'main');
+        foreach ([2, 3] as $platformId) {
+            $this->insert('platform_users', [
+                'platform_id' => $platformId,
+                'platform_user_id' => $user,
+                'talent_id' => $this->prefix . 'main-talent',
+                'display_id' => $user,
+                'name' => '配信者',
+                'icon_url' => null,
+            ]);
+        }
+        // TwitCastingだけアイコンが未取得
+        $statement = $this->pdo->prepare(
+            'UPDATE platform_users SET icon_url = :icon_url WHERE platform_id = :platform_id AND platform_user_id = :user',
+        );
+        foreach ([1 => 'https://example.com/youtube.jpg', 3 => 'https://example.com/twitch.png'] as $platformId => $iconUrl) {
+            $statement->execute(['icon_url' => $iconUrl, 'platform_id' => $platformId, 'user' => $user]);
+        }
+        $start = new DateTimeImmutable('2026-01-01T15:00:00Z');
+        $end = $start->modify('+1 day');
+        foreach (['youtube', 'youtube-video', 'twitcasting', 'twitch-stream', 'twitch-video'] as $kind) {
+            $this->insertItem($kind, $kind, $user, $start, $start->modify('+1 hour'));
+        }
+        $expected = [
+            $this->prefix . 'twitcasting' => null,
+            $this->prefix . 'twitch-stream' => 'https://example.com/twitch.png',
+            $this->prefix . 'twitch-video' => 'https://example.com/twitch.png',
+            $this->prefix . 'youtube' => 'https://example.com/youtube.jpg',
+            $this->prefix . 'youtube-video' => 'https://example.com/youtube.jpg',
+        ];
+        $service = new ScheduleQueryService($this->connection);
+
+        foreach (
+            [
+            $service->findAllByDisplayTimeBetween($start, $end),
+            $service->findAllByAgencyIdAndDisplayTimeBetween($this->prefix . 'main-agency', $start, $end),
+            ] as $rows
+        ) {
+            $icons = [];
+            foreach ($rows as $row) {
+                if (str_starts_with($row['video_id'], $this->prefix)) {
+                    self::assertArrayHasKey('streamer_icon', $row);
+                    $icons[$row['video_id']] = $row['streamer_icon'];
+                }
+            }
+            ksort($icons);
+            self::assertSame($expected, $icons);
+        }
+    }
+
     /** @return iterable<string, array{string}> */
     public static function retentionResources(): iterable
     {

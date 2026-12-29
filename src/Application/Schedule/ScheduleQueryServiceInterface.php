@@ -11,6 +11,7 @@ use DateTimeImmutable;
  * @phpstan-type ScheduleRow array{
  *     platform: string,
  *     streamer_name: string,
+ *     streamer_icon: ?string,
  *     color: ?string,
  *     agency: string,
  *     video_id: string,
