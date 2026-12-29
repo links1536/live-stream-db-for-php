@@ -14,7 +14,7 @@
 
 YouTube、TwitCasting、Twitch の動画・配信情報を、Webhook と定期更新で収集し、スケジュール API として提供する PHP アプリケーション
 
-- 実行環境：PHP 8.5.9、Composer、Nginx、MariaDB。バージョンの正本は `composer.json` と Docker の設定
+- 実行環境：PHP 8.5.14、Composer、Nginx、MariaDB。バージョンの正本は `composer.json` と Docker の設定
 - `src/Domain`：エンティティ、値オブジェクト、Repository インターフェース
 - `src/Application`：情報更新、Webhook 処理、スケジュール取得などのユースケース
 - `src/Infrastructure`：PDO による永続化、外部 API、HTTP、ログ、ジョブロック
