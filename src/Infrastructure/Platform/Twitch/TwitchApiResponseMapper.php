@@ -88,7 +88,7 @@ final class TwitchApiResponseMapper
 
         if (
             !is_string($id)
-            || !is_string($streamId)
+            || ($streamId !== null && !is_string($streamId))
             || !is_string($userId)
             || !is_string($title)
             || !is_string($thumbnail)

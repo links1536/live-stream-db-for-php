@@ -10,7 +10,7 @@ final class TwitchVideo
 {
     public function __construct(
         private string $id,
-        private string $streamId,
+        private ?string $streamId,
         private string $userId,
         private string $title,
         private string $thumbnailUrl,
@@ -26,7 +26,10 @@ final class TwitchVideo
         return $this->id;
     }
 
-    public function getStreamId(): string
+    /**
+     * 元配信のID。ハイライトとアップロード動画ではnull
+     */
+    public function getStreamId(): ?string
     {
         return $this->streamId;
     }
