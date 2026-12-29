@@ -16,6 +16,9 @@ use Throwable;
 
 final class RefreshTwitCastingPlatformVideos
 {
+    // レートリミットの待機中にDB接続が長時間無通信にならないよう、小分けに保存する
+    private const int SAVE_CHUNK_SIZE = 20;
+
     private LoggerInterface $logger;
 
     public function __construct(
@@ -122,23 +125,25 @@ final class RefreshTwitCastingPlatformVideos
             ],
         );
 
-        $movies = [];
-        foreach ($platformVideoIds as $platformVideoId) {
-            try {
-                $movies[] = $this->twitCastingApiClient->findVideoById($platformVideoId);
-            } catch (Throwable $e) {
-                $this->logger->error(
-                    '[TwitCasting 動画更新] 更新に失敗',
-                    [
-                        'platformVideoId' => $platformVideoId,
-                        'exception' => $e,
-                    ],
-                );
-                continue;
+        foreach (array_chunk($platformVideoIds, self::SAVE_CHUNK_SIZE) as $platformVideoIdChunk) {
+            $movies = [];
+            foreach ($platformVideoIdChunk as $platformVideoId) {
+                try {
+                    $movies[] = $this->twitCastingApiClient->findVideoById($platformVideoId);
+                } catch (Throwable $e) {
+                    $this->logger->error(
+                        '[TwitCasting 動画更新] 更新に失敗',
+                        [
+                            'platformVideoId' => $platformVideoId,
+                            'exception' => $e,
+                        ],
+                    );
+                    continue;
+                }
             }
-        }
 
-        $this->updatePlatformVideos($registeredUserIds, $movies);
+            $this->updatePlatformVideos($registeredUserIds, $movies);
+        }
     }
 
     /**

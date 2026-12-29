@@ -23,6 +23,7 @@ use App\Infrastructure\Platform\TwitCasting\TwitCastingApiClient;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingApiClientInterface;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingAccessTokenProvider;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingApiRequestExecutor;
+use App\Infrastructure\Platform\TwitCasting\TwitCastingRateLimiter;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookClient;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookConfig;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingWebhookClientInterface;
@@ -175,6 +176,7 @@ return [
                 ),
                 httpClient: $httpClient,
                 logger: $logger,
+                rateLimiter: new TwitCastingRateLimiter(),
             );
         },
     ),
