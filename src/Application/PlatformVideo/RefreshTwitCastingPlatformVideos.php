@@ -127,9 +127,10 @@ final class RefreshTwitCastingPlatformVideos
 
         foreach (array_chunk($platformVideoIds, self::SAVE_CHUNK_SIZE) as $platformVideoIdChunk) {
             $movies = [];
+            $deleteIds = [];
             foreach ($platformVideoIdChunk as $platformVideoId) {
                 try {
-                    $movies[] = $this->twitCastingApiClient->findVideoById($platformVideoId);
+                    $movie = $this->twitCastingApiClient->findVideoById($platformVideoId);
                 } catch (Throwable $e) {
                     $this->logger->error(
                         '[TwitCasting 動画更新] 更新に失敗',
@@ -140,17 +141,31 @@ final class RefreshTwitCastingPlatformVideos
                     );
                     continue;
                 }
+
+                if ($movie === null) {
+                    $this->logger->info(
+                        '[TwitCasting 動画更新] 動画が存在しないため削除',
+                        [
+                            'platformVideoId' => $platformVideoId,
+                        ],
+                    );
+                    $deleteIds[] = $platformVideoId;
+                    continue;
+                }
+
+                $movies[] = $movie;
             }
 
-            $this->updatePlatformVideos($registeredUserIds, $movies);
+            $this->updatePlatformVideos($registeredUserIds, $movies, $deleteIds);
         }
     }
 
     /**
      * @param array<string, true> $registeredUserIds
      * @param TwitCastingMovie[] $movies
+     * @param string[] $deleteIds 存在しないことを確認した動画ID
      */
-    private function updatePlatformVideos(array $registeredUserIds, array $movies): void
+    private function updatePlatformVideos(array $registeredUserIds, array $movies, array $deleteIds = []): void
     {
         $platformVideos = [];
         $receivedIds = [];
@@ -184,14 +199,18 @@ final class RefreshTwitCastingPlatformVideos
             $platformVideos[] = $movie;
         }
 
+        // 削除適用 → 更新適用 → 強制更新の対象から削除
+        $this->twitCastingMovieRepository->deleteByMovieIds($deleteIds);
         $this->twitCastingMovieRepository->saveAll($platformVideos);
-        $this->platformVideoUpdateTargetRepository->deleteAllByPlatformIdAndVideoIds(PlatformId::TwitCasting, $receivedIds);
+        $completedIds = array_merge($receivedIds, $deleteIds);
+        $this->platformVideoUpdateTargetRepository->deleteAllByPlatformIdAndVideoIds(PlatformId::TwitCasting, $completedIds);
 
         $this->logger->debug(
             '[TwitCasting 動画更新] 一括完了',
             [
                 'savedCount' => count($platformVideos),
-                'completedUpdateTargetCount' => count($receivedIds),
+                'deletedCount' => count($deleteIds),
+                'completedUpdateTargetCount' => count($completedIds),
             ],
         );
     }

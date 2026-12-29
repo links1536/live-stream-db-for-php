@@ -41,14 +41,21 @@ final class TwitCastingApiClient implements TwitCastingApiClientInterface
 
     public function findVideoById(string $videoId): ?TwitCastingMovie
     {
-        $response = $this->requestExecutor->get(
-            '/movies/' . $videoId,
-        );
+        try {
+            $response = $this->requestExecutor->get(
+                '/movies/' . $videoId,
+            );
+        } catch (TwitCastingNotFoundException) {
+            return null;
+        }
 
         $movie = $response["movie"] ?? null;
 
-        if ($movie === null) {
-            return null;
+        // 呼び出し側はnullの動画を削除するため、不正なレスポンスを404と混同しない
+        if (!is_array($movie)) {
+            throw new RuntimeException(
+                'TwitCasting動画情報のレスポンス形式が不正です',
+            );
         }
 
         return TwitCastingApiResponseMapper::mapToMovie($movie);
