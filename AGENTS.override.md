@@ -58,11 +58,11 @@ YouTube、TwitCasting、Twitch の動画・配信情報を、Webhook と定期�
 
 ## HTTP と認証
 
-- `/api` と `/api/*` は `API_ACCESS_KEY` と一致するクエリパラメータ `key` で認証する
+- `/api` と `/api/*` は `API_ACCESS_KEY` と一致するリクエストボディ（`application/x-www-form-urlencoded`）の `key` で認証する。クエリの `key` は使用しない
 - `/api/webhooks/*` は API キー認証の対象外とし、各プラットフォームの既存の署名・検証処理を維持する。似た名前のパスへ例外を拡張しない
 - 未設定・空・不一致・配列形式のキーは `404` と `{"error":"Not Found"}` を返す
 - 認証は OPTIONS を含む全 HTTP メソッドに適用し、コントローラー実行、405 応答、CORS プリフライト応答より前に判定する
-- Cloudflare Pages Function がサーバー側でキーを付与する運用を想定する。クエリ認証を独断でヘッダー認証へ変更しない
+- Cloudflare Pages Function がサーバー側でキーを付与する運用を想定する。ボディ認証を独断でヘッダー認証やクエリ認証へ変更しない
 - 監査用アクセスログにクエリを記録する運用は意図された仕様。ただし、実際のキー、トークン、DB パスワード、`.env` の内容を回答・検証ログ・リポジトリへ出力しない
 - 設定を追加・変更した場合は `.env.template`、必要に応じて `docker-compose.yaml`、README、API ドキュメントを更新する
 - 環境変数は `bootstrap/environment.php` の既存の優先順位を維持する。Compose の環境変数変更は PHP コンテナの再作成が必要になる

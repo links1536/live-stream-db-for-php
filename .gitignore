@@ -1,7 +1,14 @@
-/vendor/
+# セッション用情報
 /.env
 /.local/
+
+# キャッシュ類
+/.phpunit.cache/
+/vendor/
+
+# マスターデータ
 /resources/masterdata/masterdata.xlsx
 /database/seeds/masterdata.sql
-/.phpunit.cache/
+
+# 公開用ファイルを配置するフォルダ
 /publish/
