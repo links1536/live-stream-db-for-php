@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Application\PlatformVideo;
 
+use App\Application\PlatformVideo\PlatformVideoRetention;
 use App\Application\PlatformVideo\RefreshTwitCastingPlatformVideos;
 use App\Domain\Platform\PlatformId;
 use App\Domain\PlatformUser\PlatformUserRepositoryInterface;
@@ -107,6 +108,42 @@ final class RefreshTwitCastingPlatformVideosTest extends TestCase
         $this->refresh($movies, $targets)->executeUpdate();
     }
 
+    public function testListedDoesNotSaveMoviesEndedBeforeRetentionBoundary(): void
+    {
+        $boundary = PlatformVideoRetention::expiredBefore();
+        $before = self::movie('before', $boundary->modify('-61 seconds'));
+        $equal = self::movie('equal', $boundary->modify('-60 seconds'));
+        $after = self::movie('after', $boundary->modify('-59 seconds'));
+        $live = self::movie('live', $boundary->modify('-30 days'), true);
+        $users = $this->createMock(PlatformUserRepositoryInterface::class);
+        $users->method('findPlatformUserIdsByPlatformId')->willReturn(['user-1']);
+        $client = $this->createMock(TwitCastingApiClientInterface::class);
+        $client->method('findVideosByUserId')->with('user-1')->willReturn([$before, $equal, $after, $live]);
+        $movies = $this->createMock(TwitCastingMovieRepositoryInterface::class);
+        $movies->expects(self::once())->method('saveAll')->with([$equal, $after, $live]);
+        $targets = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
+        $targets->expects(self::once())->method('deleteAllByPlatformIdAndVideoIds')
+            ->with(PlatformId::TwitCasting, ['before', 'equal', 'after', 'live']);
+
+        (new RefreshTwitCastingPlatformVideos($users, $movies, $targets, $client, new NullLogger()))->executeAllVideos();
+    }
+
+    public function testUpdateSavesEndedMoviesEvenOutsideRetention(): void
+    {
+        $expired = self::movie('expired', PlatformVideoRetention::expiredBefore()->modify('-30 days'));
+        $users = $this->createMock(PlatformUserRepositoryInterface::class);
+        $users->method('findPlatformUserIdsByPlatformId')->willReturn(['user-1']);
+        $client = $this->createMock(TwitCastingApiClientInterface::class);
+        $client->method('findVideoById')->with('expired')->willReturn($expired);
+        $movies = $this->createMock(TwitCastingMovieRepositoryInterface::class);
+        $movies->method('findIds')->willReturn(['expired']);
+        $movies->expects(self::once())->method('saveAll')->with([$expired]);
+        $targets = $this->createMock(PlatformVideoUpdateTargetRepositoryInterface::class);
+        $targets->method('findIdsByPlatformId')->willReturn([]);
+
+        (new RefreshTwitCastingPlatformVideos($users, $movies, $targets, $client, new NullLogger()))->executeUpdate();
+    }
+
     private function refresh(
         TwitCastingMovieRepositoryInterface $movies,
         PlatformVideoUpdateTargetRepositoryInterface $targets,
@@ -125,21 +162,24 @@ final class RefreshTwitCastingPlatformVideosTest extends TestCase
         return new RefreshTwitCastingPlatformVideos($users, $movies, $targets, $client, new NullLogger());
     }
 
-    private static function movie(string $id): TwitCastingMovie
-    {
+    private static function movie(
+        string $id,
+        DateTimeImmutable $created = new DateTimeImmutable('2026-01-01T00:00:00Z'),
+        bool $isLive = false,
+    ): TwitCastingMovie {
         return new TwitCastingMovie(
             id: $id,
             userId: 'user-1',
             title: 'title',
             subTitle: null,
             link: 'https://twitcasting.tv/user-1/movie/' . $id,
-            isLive: false,
+            isLive: $isLive,
             isRecorded: true,
             largeThumbnail: null,
             smallThumbnail: null,
             country: null,
             duration: 60,
-            created: new DateTimeImmutable('2026-01-01T00:00:00Z'),
+            created: $created,
             isCollabo: false,
             isProtected: false,
             isMembership: false,

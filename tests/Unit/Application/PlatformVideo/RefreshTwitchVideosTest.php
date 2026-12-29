@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Application\PlatformVideo;
 
+use App\Application\PlatformVideo\PlatformVideoRetention;
 use App\Application\PlatformVideo\RefreshTwitchPlatformStreams;
 use App\Application\PlatformVideo\RefreshTwitchPlatformVideos;
 use App\Domain\Platform\PlatformId;
@@ -154,6 +155,32 @@ final class RefreshTwitchVideosTest extends TestCase
         self::assertSame([$items], $saved);
     }
 
+    public function testDoesNotSaveVideosEndedBeforeRetentionBoundary(): void
+    {
+        $boundary = PlatformVideoRetention::expiredBefore();
+        $video = static fn (string $id, int $endOffset): TwitchVideo => new TwitchVideo(
+            $id,
+            null,
+            'user-1',
+            '動画',
+            'https://example.com/video.jpg',
+            TwitchVideoType::Highlight,
+            60,
+            $boundary->modify(sprintf('%+d seconds', $endOffset - 60)),
+            $boundary,
+        );
+        $equal = $video('equal', 0);
+        $after = $video('after', 1);
+        $users = $this->createMock(PlatformUserRepositoryInterface::class);
+        $users->method('findPlatformUserIdsByPlatformId')->willReturn(['user-1']);
+        $api = $this->createMock(TwitchHelixApiClientInterface::class);
+        $api->method('findVideosByUserId')->willReturn([$video('before', -1), $equal, $after]);
+        $repository = $this->createMock(TwitchVideoRepositoryInterface::class);
+        $repository->expects(self::once())->method('saveAll')->with([$equal, $after]);
+
+        (new RefreshTwitchPlatformVideos($users, $repository, $api, new NullLogger()))->execute();
+    }
+
     #[DataProvider('resourceKinds')]
     public function testNoUsersDoesNotCallApiOrRepositories(string $kind): void
     {
@@ -177,7 +204,8 @@ final class RefreshTwitchVideosTest extends TestCase
 
     private function createItem(string $kind, string $userId, string $suffix = 'item'): TwitchStream|TwitchVideo
     {
-        $date = new DateTimeImmutable('2026-10-04T00:00:00Z');
+        // 保持期間外の動画は保存されないため、実行日を基準にする
+        $date = new DateTimeImmutable('now');
         return $kind === 'stream'
             ? new TwitchStream('stream-' . $userId . $suffix, $userId, '配信', 'https://example.com/stream.jpg', $date)
             : new TwitchVideo(

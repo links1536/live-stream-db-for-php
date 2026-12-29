@@ -11,13 +11,10 @@ use App\Domain\TwitCasting\TwitCastingMovieRepositoryInterface;
 use App\Domain\YouTube\YouTubeVideoRepositoryInterface;
 use Psr\Log\LoggerInterface;
 use DateTimeImmutable;
-use DateTimeZone;
 
 // App\Application\PlatformVideo\DeleteExpiredPlatformVideos
 final class DeleteExpiredPlatformVideos
 {
-    private const RETENTION_DAYS = 2;
-
     private LoggerInterface $logger;
 
     public function __construct(
@@ -34,11 +31,7 @@ final class DeleteExpiredPlatformVideos
 
     public function calculateExpiredBefore(): DateTimeImmutable
     {
-        // 管理上の日付境界はJST 0:00
-        // 2日前のJST 0:00より前に終了した配信を削除対象とする
-        return (new DateTimeImmutable('today', new DateTimeZone('Asia/Tokyo')))
-            ->modify('-' . self::RETENTION_DAYS . ' days')
-            ->setTimezone(new DateTimeZone('UTC'));
+        return PlatformVideoRetention::expiredBefore();
     }
 
     public function deleteYouTubeVideos(DateTimeImmutable $expiredBefore): void

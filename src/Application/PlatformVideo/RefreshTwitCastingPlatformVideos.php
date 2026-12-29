@@ -11,6 +11,7 @@ use App\Domain\PlatformVideoUpdateTarget\PlatformVideoUpdateTargetRepositoryInte
 use App\Infrastructure\Platform\TwitCasting\TwitCastingMovie;
 use App\Infrastructure\Platform\TwitCasting\TwitCastingApiClientInterface;
 use App\Infrastructure\Logging\ContextLogger;
+use DateTimeImmutable;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -109,7 +110,12 @@ final class RefreshTwitCastingPlatformVideos
             return;
         }
 
-        $this->updatePlatformVideos($registeredUserIds, $movies);
+        // 一覧には過去の動画も含まれるため、保持期間外のものは保存しない
+        $this->updatePlatformVideos(
+            $registeredUserIds,
+            $movies,
+            skipEndedBefore: PlatformVideoRetention::expiredBefore(),
+        );
     }
 
     /**
@@ -164,9 +170,16 @@ final class RefreshTwitCastingPlatformVideos
      * @param array<string, true> $registeredUserIds
      * @param TwitCastingMovie[] $movies
      * @param string[] $deleteIds 存在しないことを確認した動画ID
+     * @param ?DateTimeImmutable $skipEndedBefore この日時より前に終了した動画を保存しない。
+     *     登録済み動画の更新では、終了したことを保存するため指定しない
      */
-    private function updatePlatformVideos(array $registeredUserIds, array $movies, array $deleteIds = []): void
-    {
+    private function updatePlatformVideos(
+        array $registeredUserIds,
+        array $movies,
+        array $deleteIds = [],
+        ?DateTimeImmutable $skipEndedBefore = null,
+    ): void {
+        $skippedCount = 0;
         $platformVideos = [];
         $receivedIds = [];
 
@@ -196,6 +209,15 @@ final class RefreshTwitCastingPlatformVideos
                 continue;
             }
 
+            if (
+                $skipEndedBefore !== null
+                && !$movie->getIsLive()
+                && PlatformVideoRetention::isEndedBefore($movie->getCreated(), $movie->getDuration(), $skipEndedBefore)
+            ) {
+                $skippedCount++;
+                continue;
+            }
+
             $platformVideos[] = $movie;
         }
 
@@ -209,6 +231,7 @@ final class RefreshTwitCastingPlatformVideos
             '[TwitCasting 動画更新] 一括完了',
             [
                 'savedCount' => count($platformVideos),
+                'expiredSkippedCount' => $skippedCount,
                 'deletedCount' => count($deleteIds),
                 'completedUpdateTargetCount' => count($completedIds),
             ],
