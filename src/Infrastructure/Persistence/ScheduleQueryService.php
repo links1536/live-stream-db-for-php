@@ -48,7 +48,9 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
                 DATE_FORMAT(item.start_at, "%Y-%m-%dT%H:%i:%sZ") AS start_time_iso,
                 DATE_FORMAT(item.published_at, "%Y-%m-%dT%H:%i:%sZ") AS published_at_iso,
                 DATE_FORMAT(item.display_at, "%Y-%m-%dT%H:%i:%sZ") AS display_time_iso,
-                item.url
+                item.url,
+                item.is_membership,
+                item.is_protected
             FROM (' . $this->itemsSql() . ') AS item
             INNER JOIN platform_users AS platform_user
                 ON platform_user.platform_id = item.platform_id
@@ -69,7 +71,32 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
             $parameters['agency_id'] = $agencyId;
         }
         $stmt->execute($parameters);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return array_map(self::withRestrictions(...), $rows);
+    }
+
+    /**
+     * 視聴制限の列を restrictions の配列に置き換える
+     *
+     * @param array<string, mixed> $row
+     * @return ScheduleRow
+     */
+    private static function withRestrictions(array $row): array
+    {
+        $restrictions = [];
+        if ((int) $row['is_membership'] === 1) {
+            $restrictions[] = 'membership';
+        }
+        if ((int) $row['is_protected'] === 1) {
+            $restrictions[] = 'password';
+        }
+        unset($row['is_membership'], $row['is_protected']);
+        $row['restrictions'] = $restrictions;
+
+        /** @var ScheduleRow $row */
+        return $row;
     }
 
     private function itemsSql(): string
@@ -93,7 +120,9 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
                 COALESCE(actual_start_at, scheduled_start_at, published_at) AS display_at,
                 COALESCE(actual_end_at, actual_start_at, scheduled_start_at, published_at) AS end_at,
                 actual_start_at IS NOT NULL AND actual_end_at IS NULL AS is_live,
-                CONCAT("https://www.youtube.com/watch?v=", video_id) AS url
+                CONCAT("https://www.youtube.com/watch?v=", video_id) AS url,
+                0 AS is_membership,
+                0 AS is_protected
             FROM youtube_videos
             UNION ALL
             SELECT
@@ -115,7 +144,9 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
                     ELSE DATE_ADD(created_at, INTERVAL duration SECOND)
                 END AS end_at,
                 is_live AS is_live,
-                link AS url
+                link AS url,
+                is_membership AS is_membership,
+                is_protected AS is_protected
             FROM twitcasting_movies
             UNION ALL
             SELECT
@@ -134,7 +165,9 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
                 twitch_streams.started_at AS display_at,
                 COALESCE(twitch_streams.ended_at, twitch_streams.started_at) AS end_at,
                 twitch_streams.ended_at IS NULL AS is_live,
-                CONCAT("https://www.twitch.tv/", twitch_users.display_id) AS url
+                CONCAT("https://www.twitch.tv/", twitch_users.display_id) AS url,
+                0 AS is_membership,
+                0 AS is_protected
             FROM twitch_streams
             INNER JOIN platform_users AS twitch_users
                 ON twitch_streams.user_id = twitch_users.platform_user_id
@@ -156,7 +189,9 @@ final class ScheduleQueryService implements ScheduleQueryServiceInterface
                 created_at AS display_at,
                 DATE_ADD(created_at, INTERVAL duration SECOND) AS end_at,
                 0 AS is_live,
-                CONCAT("https://www.twitch.tv/videos/", video_id) AS url
+                CONCAT("https://www.twitch.tv/videos/", video_id) AS url,
+                0 AS is_membership,
+                0 AS is_protected
             FROM twitch_videos';
     }
 }

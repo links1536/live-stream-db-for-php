@@ -20,7 +20,8 @@ use DateTimeImmutable;
  *     start_time_iso: ?string,
  *     published_at_iso: ?string,
  *     display_time_iso: ?string,
- *     url: string
+ *     url: string,
+ *     restrictions: list<'membership'|'password'>
  * }
  */
 interface ScheduleQueryServiceInterface
