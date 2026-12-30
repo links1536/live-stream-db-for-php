@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   audit:
-    name: 依存関係の脆弱性
+    name: Security audit
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -21,11 +21,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Composer依存の検査
+      - name: Run composer audit
         run: composer audit --locked --no-plugins
 
   test:
-    name: テストと静的解析
+    name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -60,31 +60,31 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: PHPイメージの作成
+      - name: Build PHP image
         run: docker compose build php
 
-      - name: 依存関係のインストール
+      - name: Install dependencies
         run: docker run --rm -v "$PWD:/var/www/html" ci-php composer install --no-interaction --no-progress --prefer-dist
 
-      - name: 外部通信を遮断した環境の起動
+      - name: Start services
         run: |
           printf 'networks:\n  default:\n    internal: true\n' > "$RUNNER_TEMP/internal.yaml"
           echo "COMPOSE_FILE=$PWD/docker-compose.yaml:$RUNNER_TEMP/internal.yaml" >> "$GITHUB_ENV"
           docker compose -f docker-compose.yaml -f "$RUNNER_TEMP/internal.yaml" up -d --wait
 
-      - name: コード規約
+      - name: PHPCS
         if: ${{ !cancelled() }}
         run: docker compose exec -T php vendor/bin/phpcs
 
-      - name: 静的解析
+      - name: PHPStan
         if: ${{ !cancelled() }}
         run: docker compose exec -T php vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
-      - name: 単体テスト
+      - name: Unit tests
         if: ${{ !cancelled() }}
         run: docker compose exec -T php vendor/bin/phpunit --testsuite Unit
 
-      - name: DB結合テストとHTTP認証テスト
+      - name: Integration tests
         if: ${{ !cancelled() }}
         run: >-
           docker compose exec -T
@@ -93,6 +93,6 @@ jobs:
           -e SECURITY_TEST_API_KEY="$API_ACCESS_KEY"
           php vendor/bin/phpunit --testsuite Integration --fail-on-skipped
 
-      - name: 失敗時のログ
+      - name: Show service logs
         if: failure()
         run: docker compose logs --no-color
