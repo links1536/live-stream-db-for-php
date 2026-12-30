@@ -1,0 +1,98 @@
+name: PHP
+
+on:
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Security audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run composer audit
+        run: composer audit --locked --no-plugins
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # 使い捨て環境専用のダミー値。HTTPテストの固定値は tests/SECURITY.md に合わせる
+      COMPOSE_PROJECT_NAME: ci
+      LOG_LEVEL: info
+      CORS_ALLOWED_ORIGINS: https://allowed.example
+      API_ACCESS_KEY: security-test-access-key
+      DB_HOST: mysql
+      DB_DATABASE: livestreamdb_test
+      DB_USER: app
+      DB_PASSWORD: ci-password
+      DB_ROOT_PASSWORD: ci-root-password
+      DB_PORT: 3306
+      YOUTUBE_DATA_API_KEY: dummy
+      YOUTUBE_WEBSUB_HUB_URL: http://hub.invalid/subscribe
+      YOUTUBE_WEBHOOK_CALLBACK_URL: http://app.invalid/api/webhooks/youtube
+      YOUTUBE_WEBHOOK_LEASE_SECONDS: 864000
+      YOUTUBE_WEBHOOK_RENEW_BEFORE_SECONDS: 86400
+      YOUTUBE_WEBHOOK_VERIFY_TOKEN: verify-token
+      YOUTUBE_WEBHOOK_SECRET: youtube-secret
+      TWITCASTING_CLIENT_ID: dummy
+      TWITCASTING_CLIENT_SECRET: dummy
+      TWITCASTING_WEBHOOK_API_BASE_URL: http://twitcasting.invalid
+      TWITCASTING_WEBHOOK_SIGNATURE: casting-signature
+      TWITCH_CLIENT_ID: dummy
+      TWITCH_CLIENT_SECRET: dummy
+      TWITCH_EVENTSUB_CALLBACK_URL: https://app.invalid/api/webhooks/twitch
+      TWITCH_EVENTSUB_SECRET: eventsub-secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build PHP image
+        run: docker compose build php
+
+      - name: Install dependencies
+        run: docker run --rm -v "$PWD:/var/www/html" ci-php composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Start services
+        run: |
+          printf 'networks:\n  default:\n    internal: true\n' > "$RUNNER_TEMP/internal.yaml"
+          echo "COMPOSE_FILE=$PWD/docker-compose.yaml:$RUNNER_TEMP/internal.yaml" >> "$GITHUB_ENV"
+          docker compose -f docker-compose.yaml -f "$RUNNER_TEMP/internal.yaml" up -d --wait
+
+      - name: PHPCS
+        if: ${{ !cancelled() }}
+        run: docker compose exec -T php vendor/bin/phpcs
+
+      - name: PHPStan
+        if: ${{ !cancelled() }}
+        run: docker compose exec -T php vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Unit tests
+        if: ${{ !cancelled() }}
+        run: docker compose exec -T php vendor/bin/phpunit --testsuite Unit
+
+      - name: Integration tests
+        if: ${{ !cancelled() }}
+        run: >-
+          docker compose exec -T
+          -e TEST_DB_NAME="$DB_DATABASE"
+          -e SECURITY_TEST_BASE_URL=http://nginx
+          -e SECURITY_TEST_API_KEY="$API_ACCESS_KEY"
+          php vendor/bin/phpunit --testsuite Integration --fail-on-skipped
+
+      - name: Show service logs
+        if: failure()
+        run: docker compose logs --no-color
